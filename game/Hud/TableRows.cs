@@ -11,6 +11,7 @@ public enum CellTone
     Negative,
     Zero,
     Blue,
+    Label,
 }
 
 public sealed record TableColumn(string Header, float Width = 1, string? Group = null, bool LeftAligned = false);

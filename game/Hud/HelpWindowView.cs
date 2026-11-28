@@ -16,6 +16,7 @@ public partial class HelpWindowView : CenterContainer, IHudContextUser
     private const int GreenFont = 2;
     private const int BlueFont = 3;
     private const int DimFont = 10;
+    private const int LabelFont = 11;
 
     private static readonly Rect2 CloseRegion = new(283, 0, 14, 14);
 
@@ -215,6 +216,7 @@ public partial class HelpWindowView : CenterContainer, IHudContextUser
         GreenFont => CellTone.Positive,
         BlueFont => CellTone.Blue,
         DimFont => CellTone.Dim,
+        LabelFont => CellTone.Label,
         _ => CellTone.Normal,
     };
 
@@ -224,6 +226,7 @@ public partial class HelpWindowView : CenterContainer, IHudContextUser
         CellTone.Positive => "TableCellPositive",
         CellTone.Dim => "TableCellDim",
         CellTone.Blue => "TableCellBlue",
+        CellTone.Label => "TableHeader",
         _ => "TableCell",
     };
 }

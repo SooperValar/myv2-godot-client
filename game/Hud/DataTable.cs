@@ -84,6 +84,7 @@ public partial class DataTable : VBoxContainer
             CellTone.Negative => "TableCellNegative",
             CellTone.Zero => "TableCellZero",
             CellTone.Blue => "TableCellBlue",
+            CellTone.Label => "TableHeader",
             _ => throw new UnreachableException(),
         };
     }
