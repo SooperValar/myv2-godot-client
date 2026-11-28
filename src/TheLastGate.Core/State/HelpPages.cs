@@ -30,6 +30,7 @@ public enum HelpPageNumber
     Rings = 10,
     Belts = 11,
     SpecialItems = 12,
+    Amulets = 13,
 }
 
 public enum WeaponList

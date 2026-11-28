@@ -29,6 +29,7 @@ public static class HelpChat
         ["greataxe"] = new HelpRequest(HelpPageNumber.Weapons, SubTab: (int)WeaponList.Greataxes),
         ["rings"] = new HelpRequest(HelpPageNumber.Rings),
         ["belt"] = new HelpRequest(HelpPageNumber.Belts),
+        ["amulets"] = new HelpRequest(HelpPageNumber.Amulets),
         ["specialw"] = new HelpRequest(HelpPageNumber.SpecialItems),
         ["specialarmor"] = new HelpRequest(HelpPageNumber.SpecialItems),
     };

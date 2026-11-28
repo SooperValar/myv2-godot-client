@@ -131,6 +131,14 @@ theme_type_variation = &"OptionsTab"
 toggle_mode = true
 text = "Belts"
 
+[node name="AmuletsTab" type="Button" parent="Window/Frame/Layout/Body/Content/TabStrip/Tabs" unique_id=842216903]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+theme_type_variation = &"OptionsTab"
+toggle_mode = true
+text = "Amulets"
+
 [node name="SpecialItemsTab" type="Button" parent="Window/Frame/Layout/Body/Content/TabStrip/Tabs" unique_id=1147720938]
 unique_name_in_owner = true
 layout_mode = 2

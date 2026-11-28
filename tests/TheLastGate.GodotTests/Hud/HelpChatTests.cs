@@ -29,6 +29,7 @@ public class HelpChatTests
     [TestCase("/moddedarmor", HelpPageNumber.Armor)]
     [TestCase("#rings", HelpPageNumber.Rings)]
     [TestCase("/belt", HelpPageNumber.Belts)]
+    [TestCase("/amulets", HelpPageNumber.Amulets)]
     [TestCase("/specialw", HelpPageNumber.SpecialItems)]
     [TestCase("/weapon", HelpPageNumber.Weapons)]
     public void Request_OpensTheTabOfAListCommand(string line, HelpPageNumber tab)

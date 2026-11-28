@@ -15,6 +15,7 @@ public partial class HelpWindowView : CenterContainer, IHudContextUser
     private const int RedFont = 0;
     private const int GreenFont = 2;
     private const int BlueFont = 3;
+    private const int DimFont = 10;
 
     private static readonly Rect2 CloseRegion = new(283, 0, 14, 14);
 
@@ -31,6 +32,7 @@ public partial class HelpWindowView : CenterContainer, IHudContextUser
         [HelpPageNumber.Rings] = "%RingsTab",
         [HelpPageNumber.Belts] = "%BeltsTab",
         [HelpPageNumber.SpecialItems] = "%SpecialItemsTab",
+        [HelpPageNumber.Amulets] = "%AmuletsTab",
     };
 
     private HelpPageNumber tab = HelpPageNumber.Commands;
@@ -211,7 +213,8 @@ public partial class HelpWindowView : CenterContainer, IHudContextUser
     {
         RedFont => CellTone.Negative,
         GreenFont => CellTone.Positive,
-        BlueFont => CellTone.Dim,
+        BlueFont => CellTone.Blue,
+        DimFont => CellTone.Dim,
         _ => CellTone.Normal,
     };
 
@@ -220,6 +223,7 @@ public partial class HelpWindowView : CenterContainer, IHudContextUser
         CellTone.Negative => "TableCellNegative",
         CellTone.Positive => "TableCellPositive",
         CellTone.Dim => "TableCellDim",
+        CellTone.Blue => "TableCellBlue",
         _ => "TableCell",
     };
 }
