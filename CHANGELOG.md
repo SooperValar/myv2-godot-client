@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.4.0](https://github.com/SooperValar/myv2-godot-client/compare/v3.3.0...v3.4.0) (2026-12-01)
+
+
+### Features
+
+* Amulets tab in the Help window, God commands in blue ([4418685](https://github.com/SooperValar/myv2-godot-client/commit/4418685f3091f0a3ad00e7fd5ea4590fc52353a4))
+* label rows in Help window tables ([f427017](https://github.com/SooperValar/myv2-godot-client/commit/f427017cfc70765824707013c58bdabf12fb3bcb))
+
 ## [3.3.0](https://github.com/SooperValar/myv2-godot-client/compare/v3.2.0...v3.3.0) (2026-11-28)
 
 
