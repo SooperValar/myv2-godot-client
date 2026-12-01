@@ -29,6 +29,8 @@ public sealed class ClientSettings
     private const string GeneralSection = "general";
     private const string WindowBackgroundsSection = "window_backgrounds";
     private const string AccessibilitySection = "accessibility";
+    private const string WindowSizeKey = "window_size";
+    private const string WindowMaximizedKey = "window_maximized";
 
     private readonly ConfigFile file;
 
@@ -36,6 +38,10 @@ public sealed class ClientSettings
     {
         this.file = file;
         Windowed = file.GetValue(DisplaySection, "windowed", true).AsBool();
+        WindowSize = file.HasSectionKey(DisplaySection, WindowSizeKey)
+            ? file.GetValue(DisplaySection, WindowSizeKey).AsVector2I()
+            : null;
+        WindowMaximized = file.GetValue(DisplaySection, WindowMaximizedKey, false).AsBool();
         Shadows = file.GetValue(DisplaySection, "shadows", true).AsBool();
         DarkMode = file.GetValue(DisplaySection, "dark_mode", false).AsBool();
         SoundEnabled = file.GetValue(AudioSection, "sound_enabled", true).AsBool();
@@ -86,6 +92,8 @@ public sealed class ClientSettings
     }
 
     public bool Windowed { get; set; }
+    public Vector2I? WindowSize { get; set; }
+    public bool WindowMaximized { get; set; }
     public bool Shadows { get; set; }
     public bool DarkMode { get; set; }
     public bool SoundEnabled { get; set; }
@@ -213,6 +221,13 @@ public sealed class ClientSettings
     public Error Save()
     {
         file.SetValue(DisplaySection, "windowed", Windowed);
+        if (WindowSize is { } windowSize)
+        {
+            file.SetValue(DisplaySection, WindowSizeKey, windowSize);
+        }
+
+        file.SetValue(DisplaySection, WindowMaximizedKey, WindowMaximized);
+
         file.SetValue(DisplaySection, "shadows", Shadows);
         file.SetValue(DisplaySection, "dark_mode", DarkMode);
         file.SetValue(AudioSection, "sound_enabled", SoundEnabled);
