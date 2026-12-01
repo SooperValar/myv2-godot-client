@@ -38,6 +38,7 @@ public partial class GameScreen : Control
     private ServerConnection connection = null!;
     private ExploredMapKeeper? exploredMap;
     private HudView hudView = null!;
+    private bool itemTooltips;
     private ConnectionState lastConnectionState;
     private LoginHandoff login = null!;
     private MapNotesKeeper? mapNotes;
@@ -117,6 +118,7 @@ public partial class GameScreen : Control
                     {
                         Timings.Recorder?.BeginTick();
                         processor.Process(payload);
+                        PrefetchItemInfo();
                         Timings.Recorder?.EndTick();
                         gameSession.SessionCurrencies.Observe(gameState.Player, sessionClock.Elapsed);
                         ticksPlayed++;
@@ -184,6 +186,7 @@ public partial class GameScreen : Control
         soundEffects.Volume = settings.SoundVolume;
         CursorShapes.Register(settings.CursorScale);
         gameState.ItemLooks.Enabled = settings.ItemTooltips;
+        itemTooltips = settings.ItemTooltips;
         gameSession.UseQueue.Enabled = settings.UseQueue;
         gameSession.GiveMore.Enabled = settings.GiveMore;
         pacer.Adaptive = settings.AdaptivePacing;
@@ -209,6 +212,15 @@ public partial class GameScreen : Control
         shownAccessibility = [.. settings.AccessibilityOn];
         sprites.Swaps = AccessibilityOptions.SpritesFor(shownAccessibility);
         worldView?.RedrawSprites();
+    }
+
+    // Tooltips read the same cache with Godot's clock, so the fetch times have to come from it too.
+    private void PrefetchItemInfo()
+    {
+        if (itemTooltips)
+        {
+            gameState.ItemInfo.Prefetch(gameState.Player, (long)Time.GetTicksMsec());
+        }
     }
 
     private static long NowMilliseconds() => Stopwatch.GetTimestamp() * 1000 / Stopwatch.Frequency;
@@ -285,6 +297,7 @@ public partial class GameScreen : Control
         // MyV2 answers item looks in chat and has no #buffs command; its own SV_ITEMINFO and SV_SPELLTIME replace both.
         gameState.ItemInfo.Send = Counted("ItemInfo", connection.SendCommand);
         gameState.ItemLooks.Enabled = clientSettings.ItemTooltips;
+        itemTooltips = clientSettings.ItemTooltips;
         gameSession.UseQueue.Enabled = clientSettings.UseQueue;
 
         // A queued use has already clicked when it was queued.
