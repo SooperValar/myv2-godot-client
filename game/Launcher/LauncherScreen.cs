@@ -20,9 +20,9 @@ public partial class LauncherScreen : Control
     private const int MaxDescriptionLength = 159;
     private const int WindowedOptionId = 1;
     private const int DialogButtonGap = 10;
+    private const string OutOfDateMessage = "Your client is out of date. Click Update to get the newest version.";
 
     private static readonly Color LockedRowColour = new(1, 1, 1, 0.6f);
-    private const string OutOfDateMessage = "Your client is out of date. Click Update to get the newest version.";
 
     private static readonly Vector2 PreviousCharacterButtonSize = new(240, 24);
     private static readonly Vector2 RemoveCharacterButtonSize = new(24, 24);

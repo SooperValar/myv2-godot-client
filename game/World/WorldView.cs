@@ -53,8 +53,10 @@ public partial class WorldView : Node2D
     private readonly Sprite2D[] shadowNodes = new Sprite2D[TileCount];
     private readonly int[] shownShadows = new int[TileCount];
     private readonly TileEffects?[] tileEffects = new TileEffects?[TileCount];
+
     private readonly Dictionary<(SpriteTint Tint, bool Highlighted, bool Selected, int Outline), ShaderMaterial>
         tintMaterials = [];
+
     private readonly Sprite2D walkMarker = new() { Centered = false, Visible = false };
 
     // The tiles are put together at a whole-number scale of the virtual resolution, and only the finished picture is
@@ -1075,7 +1077,11 @@ public partial class WorldView : Node2D
         node.Material = needsShader ? TintMaterial(look.Tint, look.Highlighted, look.Selected, look.Outline) : null;
     }
 
-    private ShaderMaterial TintMaterial(SpriteTint tint, bool highlighted, bool selected, int outline = TierOutline.None)
+    private ShaderMaterial TintMaterial(
+        SpriteTint tint,
+        bool highlighted,
+        bool selected,
+        int outline = TierOutline.None)
     {
         if (tintMaterials.TryGetValue((tint, highlighted, selected, outline), out var material))
         {
