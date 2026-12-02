@@ -56,6 +56,10 @@ public partial class DataTable : VBoxContainer
 
     [Export] public bool ScrollRows { get; set; }
 
+    [Export] public bool WrapsCells { get; set; }
+
+    [Export] public int CellGap { get; set; }
+
     public int SelectedRow
     {
         get => selectedRow;
@@ -231,7 +235,7 @@ public partial class DataTable : VBoxContainer
         var (row, headers) = InsetRow("Headers");
         for (var column = 0; column < columns.Count; column++)
         {
-            var header = CellLabel(column == 0, columns[column].Width);
+            var header = CellLabel(LeftAligned(column), columns[column].Width, false);
             header.Text = columns[column].Header;
             header.Colour = TextColour.White;
             headers.AddChild(header);
@@ -252,10 +256,10 @@ public partial class DataTable : VBoxContainer
             }
         };
         var cells = new HBoxContainer { Name = "Cells", MouseFilter = MouseFilterEnum.Ignore };
-        cells.AddThemeConstantOverride("separation", 0);
+        cells.AddThemeConstantOverride("separation", CellGap);
         for (var column = 0; column < columns.Count; column++)
         {
-            cells.AddChild(CellLabel(column == 0, columns[column].Width));
+            cells.AddChild(CellLabel(LeftAligned(column), columns[column].Width, WrapsCells));
         }
 
         row.AddChild(cells);
@@ -264,11 +268,11 @@ public partial class DataTable : VBoxContainer
     }
 
     // Padded like the body rows, so their columns round to the same widths.
-    private static (Control Row, HBoxContainer Cells) InsetRow(string name)
+    private (Control Row, HBoxContainer Cells) InsetRow(string name)
     {
         var row = new ProceduralPanel { Name = name, Padding = RowPadding, Fill = ProceduralFill.None };
         var cells = new HBoxContainer { Name = "Cells", MouseFilter = MouseFilterEnum.Ignore };
-        cells.AddThemeConstantOverride("separation", 0);
+        cells.AddThemeConstantOverride("separation", CellGap);
         row.AddChild(cells);
         return (row, cells);
     }
@@ -291,13 +295,16 @@ public partial class DataTable : VBoxContainer
         return holder;
     }
 
-    // A label that trims instead of growing keeps every row's columns at the same widths.
-    private static HudLabel CellLabel(bool isName, float width) => new()
+    private bool LeftAligned(int column) => column == 0 || columns[column].LeftAligned;
+
+    // A label that trims or wraps instead of growing keeps every row's columns at the same widths.
+    private static HudLabel CellLabel(bool leftAligned, float width, bool wraps) => new()
     {
-        HorizontalAlignment = isName ? HorizontalAlignment.Left : HorizontalAlignment.Right,
+        HorizontalAlignment = leftAligned ? HorizontalAlignment.Left : HorizontalAlignment.Right,
         SizeFlagsHorizontal = SizeFlags.ExpandFill,
         SizeFlagsStretchRatio = width,
-        TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+        AutowrapMode = wraps ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off,
+        TextOverrunBehavior = wraps ? TextServer.OverrunBehavior.NoTrimming : TextServer.OverrunBehavior.TrimEllipsis,
         MouseFilter = MouseFilterEnum.Ignore,
     };
 }

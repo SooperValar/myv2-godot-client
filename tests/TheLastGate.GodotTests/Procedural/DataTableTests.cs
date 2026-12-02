@@ -192,6 +192,41 @@ public class DataTableTests
 
     private SettingsRow BodyRow(int row) => table.GetNode("Body").GetChild<SettingsRow>(row);
 
+    [TestCase]
+    public void ALeftAlignedColumn_LinesUpLeftInTheHeaderAndTheRows()
+    {
+        table.SetColumns([new TableColumn("Command"), new TableColumn("What it does", 2, LeftAligned: true)]);
+        table.ShowRows([new TableRow([new TableCell("/help"), new TableCell("Opens this window")])]);
+
+        AssertThat(Headers()[1].HorizontalAlignment).IsEqual(HorizontalAlignment.Left);
+        AssertThat(Cells(0)[1].HorizontalAlignment).IsEqual(HorizontalAlignment.Left);
+    }
+
+    [TestCase]
+    public async Task CellGap_SpacesTheColumnsAndKeepsHeadersOverTheirCells()
+    {
+        table.CellGap = 8;
+        table.SetColumns(Columns);
+        table.ShowRows(Rows);
+        await Tree.ToSignal(Tree, SceneTree.SignalName.ProcessFrame);
+
+        var headers = Headers();
+        var gold = Cells(0);
+        AssertThat(gold[1].GetGlobalRect().Position.X - gold[0].GetGlobalRect().End.X).IsEqual(8f);
+        AssertThat(gold[1].GetGlobalRect().End.X).IsEqual(headers[1].GetGlobalRect().End.X);
+    }
+
+    [TestCase]
+    public void WrapsCells_WrapsLongTextInsteadOfTrimmingIt()
+    {
+        table.WrapsCells = true;
+        table.SetColumns(Columns);
+        table.ShowRows(Rows);
+
+        AssertThat(Cells(0)[0].AutowrapMode).IsEqual(TextServer.AutowrapMode.WordSmart);
+        AssertThat(Cells(0)[0].TextOverrunBehavior).IsEqual(TextServer.OverrunBehavior.NoTrimming);
+    }
+
     private List<HudLabel> Headers() =>
         table.GetNode("Headers/Cells").GetChildren().OfType<HudLabel>().ToList();
 

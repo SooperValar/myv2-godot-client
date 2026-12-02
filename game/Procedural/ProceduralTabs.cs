@@ -22,6 +22,9 @@ public partial class ProceduralTabs : Container
 
     [Export] public string[] Titles { get; set; } = [];
 
+    // Every tab shows the same page, whose content follows the chosen tab.
+    [Export] public bool SharedPage { get; set; }
+
     private Control Page => GetNode<Control>("Page");
 
     public event Action<int>? TabChosen;
@@ -79,7 +82,7 @@ public partial class ProceduralTabs : Container
 
         for (var page = 0; page < Page.GetChildCount(); page++)
         {
-            Page.GetChild<CanvasItem>(page).Visible = page == index;
+            Page.GetChild<CanvasItem>(page).Visible = SharedPage || page == index;
         }
     }
 

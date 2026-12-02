@@ -47,6 +47,16 @@ public class ProceduralTabsTests
     }
 
     [TestCase]
+    public void ASharedPage_StaysShownForEveryTab()
+    {
+        tabs.SharedPage = true;
+
+        tabs.Select(2);
+
+        AssertThat(Pages().Select(page => page.Visible)).ContainsExactly(true, true, true);
+    }
+
+    [TestCase]
     public void ClickingAClosedTab_FiresTabChosen()
     {
         Click(2);

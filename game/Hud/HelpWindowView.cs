@@ -9,54 +9,49 @@ using TheLastGate.State;
 namespace TheLastGate.Hud;
 
 // MyV2's Help window: pages the server builds (help.c), one tab each; a quest's row opens the quest in detail.
-[Tool]
-public partial class HelpWindowView : CenterContainer, IHudContextUser
+public partial class HelpWindowView : CenterContainer
 {
-    private const int CloseSprite = SpriteNumbers.ClientArtBase + 18042;
+    private const string SubTabButtonScenePath = "res://Procedural/text_button.tscn";
     private const int RedFont = 0;
     private const int GreenFont = 2;
     private const int BlueFont = 3;
     private const int DimFont = 10;
     private const int LabelFont = 11;
 
-    private static readonly Rect2 CloseRegion = new(283, 0, 14, 14);
-
-    private static readonly Dictionary<HelpPageNumber, string> TabButtons = new()
-    {
-        [HelpPageNumber.Commands] = "%CommandsTab",
-        [HelpPageNumber.Quests] = "%QuestsTab",
-        [HelpPageNumber.Areas] = "%AreasTab",
-        [HelpPageNumber.KillQuests] = "%KillQuestsTab",
-        [HelpPageNumber.Ranks] = "%RanksTab",
-        [HelpPageNumber.Who] = "%WhoTab",
-        [HelpPageNumber.Armor] = "%ArmorTab",
-        [HelpPageNumber.Weapons] = "%WeaponsTab",
-        [HelpPageNumber.Rings] = "%RingsTab",
-        [HelpPageNumber.Belts] = "%BeltsTab",
-        [HelpPageNumber.SpecialItems] = "%SpecialItemsTab",
-        [HelpPageNumber.Amulets] = "%AmuletsTab",
-    };
+    private static readonly HelpPageNumber[] TabPages =
+    [
+        HelpPageNumber.Commands,
+        HelpPageNumber.Quests,
+        HelpPageNumber.Areas,
+        HelpPageNumber.KillQuests,
+        HelpPageNumber.Ranks,
+        HelpPageNumber.Who,
+        HelpPageNumber.Armor,
+        HelpPageNumber.Weapons,
+        HelpPageNumber.Rings,
+        HelpPageNumber.Belts,
+        HelpPageNumber.Amulets,
+        HelpPageNumber.SpecialItems,
+    ];
 
     private readonly Dictionary<HelpPageNumber, int> subTabs = [];
     private bool allQuests;
     private int? shownQuest;
-
     private HelpPageNumber tab = HelpPageNumber.Commands;
 
-    public HelpWindowView() => AddToGroup(HudContext.Group);
+    public int ShownTab => Array.IndexOf(TabPages, tab);
 
-    private HelpTable Table => GetNode<HelpTable>("%Table");
+    private DataTable Table => GetNode<DataTable>("%Table");
 
     private VBoxContainer Lines => GetNode<VBoxContainer>("%Lines");
 
-    public void ShowContext(HudContext context)
-    {
-        if (context.Sprites?.GetTexture(CloseSprite) is { } sheet)
-        {
-            GetNode<TextureButton>("Window/Close").TextureNormal =
-                new AtlasTexture { Atlas = sheet, Region = CloseRegion };
-        }
-    }
+    private ProceduralTabs Pages => GetNode<ProceduralTabs>("%Pages");
+
+    private ProceduralButton Back => GetNode<ProceduralButton>("%Back");
+
+    private ProceduralCheckBox AllQuests => GetNode<ProceduralCheckBox>("%AllQuests");
+
+    private Control SubTabs => GetNode<Control>("%SubTabs");
 
     public event Action? ClosePressed;
 
@@ -64,19 +59,11 @@ public partial class HelpWindowView : CenterContainer, IHudContextUser
 
     public override void _Ready()
     {
-        if (Engine.IsEditorHint())
-        {
-            return;
-        }
-
-        GetNode<TextureButton>("Window/Close").Pressed += () => ClosePressed?.Invoke();
-        foreach (var (page, button) in TabButtons)
-        {
-            GetNode<Button>(button).Pressed += () => Open(page);
-        }
-
-        GetNode<Button>("%Back").Pressed += () => Open(HelpPageNumber.Quests);
-        GetNode<Button>("%AllQuests").Toggled += shown =>
+        ProceduralScrollBar.StyleScrollContainer(GetNode<ScrollContainer>("%Scroll"));
+        GetNode<ClickArea>("%CloseButton").Released += _ => ClosePressed?.Invoke();
+        Pages.TabChosen += index => Open(TabPages[index]);
+        Back.Pressed += () => Open(HelpPageNumber.Quests);
+        AllQuests.Toggled += shown =>
         {
             allQuests = shown;
             Open(HelpPageNumber.Quests);
@@ -87,7 +74,7 @@ public partial class HelpWindowView : CenterContainer, IHudContextUser
     public void ShowAllQuests(bool shown)
     {
         allQuests = shown;
-        GetNode<Button>("%AllQuests").SetPressedNoSignal(shown);
+        AllQuests.Checked = shown;
     }
 
     public void ShowSubTab(HelpPageNumber page, int subTab) => subTabs[page] = subTab;
@@ -96,19 +83,15 @@ public partial class HelpWindowView : CenterContainer, IHudContextUser
     {
         if (page != tab)
         {
-            GetNode<Control>("%SubTabStrip").Visible = false;
+            SubTabs.Visible = false;
         }
 
         tab = page;
         shownQuest = null;
         Visible = true;
-        foreach (var (tabPage, button) in TabButtons)
-        {
-            GetNode<Button>(button).ButtonPressed = tabPage == page;
-        }
-
-        GetNode<Button>("%AllQuests").Visible = page == HelpPageNumber.Quests;
-        GetNode<Button>("%Back").Visible = false;
+        Pages.Select(ShownTab);
+        AllQuests.Visible = page == HelpPageNumber.Quests;
+        Back.Visible = false;
         PageRequested?.Invoke(page, PageArgument(page));
     }
 
@@ -120,8 +103,8 @@ public partial class HelpWindowView : CenterContainer, IHudContextUser
         }
 
         shownQuest = row + 1;
-        GetNode<Button>("%Back").Visible = true;
-        GetNode<Button>("%AllQuests").Visible = false;
+        Back.Visible = true;
+        AllQuests.Visible = false;
         PageRequested?.Invoke(HelpPageNumber.Quest, row + 1 + (allQuests ? HelpPages.QuestOfAll : 0));
     }
 
@@ -150,16 +133,16 @@ public partial class HelpWindowView : CenterContainer, IHudContextUser
 
         foreach (var child in Lines.GetChildren())
         {
-            child.QueueFree();
+            child.Free();
         }
 
         foreach (var line in page.Lines)
         {
             Lines.AddChild(
-                new Label
+                new HudLabel
                 {
                     Text = line.Text,
-                    ThemeTypeVariation = TypeVariation(Tone(line.Font)),
+                    Colour = Colour(line.Font),
                     AutowrapMode = TextServer.AutowrapMode.WordSmart,
                 });
         }
@@ -169,30 +152,24 @@ public partial class HelpWindowView : CenterContainer, IHudContextUser
 
     private void ShowSubTabs(HelpPageNumber number, HelpPage page)
     {
-        var strip = GetNode<Control>("%SubTabStrip");
-        strip.Visible = page.SubTabs.Count > 0;
-        var buttons = GetNode<HBoxContainer>("%SubTabs");
-        foreach (var child in buttons.GetChildren())
+        SubTabs.Visible = page.SubTabs.Count > 0;
+        foreach (var child in SubTabs.GetChildren())
         {
             child.QueueFree();
         }
 
+        var buttonScene = GD.Load<PackedScene>(SubTabButtonScenePath);
         foreach (var subTab in page.SubTabs)
         {
-            var button = new Button
-            {
-                Text = subTab.Name,
-                ToggleMode = true,
-                ButtonPressed = subTab.Argument == page.Argument,
-                FocusMode = FocusModeEnum.None,
-                ThemeTypeVariation = "OptionsTab",
-            };
+            var button = buttonScene.Instantiate<ProceduralButton>();
+            button.Caption = subTab.Name;
+            button.On = subTab.Argument == page.Argument;
             button.Pressed += () =>
             {
                 ShowSubTab(number, subTab.Argument);
                 Open(number);
             };
-            buttons.AddChild(button);
+            SubTabs.AddChild(button);
         }
     }
 
@@ -221,13 +198,13 @@ public partial class HelpWindowView : CenterContainer, IHudContextUser
         _ => CellTone.Normal,
     };
 
-    private static string TypeVariation(CellTone tone) => tone switch
+    private static TextColour Colour(int font) => font switch
     {
-        CellTone.Negative => "TableCellNegative",
-        CellTone.Positive => "TableCellPositive",
-        CellTone.Dim => "TableCellDim",
-        CellTone.Blue => "TableCellBlue",
-        CellTone.Label => "TableHeader",
-        _ => "TableCell",
+        RedFont => TextColour.Red,
+        GreenFont => TextColour.Green,
+        BlueFont => TextColour.Blue,
+        DimFont => TextColour.Grey,
+        LabelFont => TextColour.Engraved,
+        _ => TextColour.Yellow,
     };
 }
