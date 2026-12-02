@@ -36,15 +36,22 @@ public static class SpritePixels
     }
 
     // Only fully opaque magenta becomes transparent. Images without an alpha channel decode as
-    // opaque, so for them this is an RGB-only match.
+    // opaque, so for them this is an RGB-only match. The old clients keyed after reducing every picture to 565, so any
+    // pink that reduces to 0xF81F is see-through too, as some art was saved with 248,0,248.
     public static void ApplyMagentaKey(Span<byte> rgba)
     {
         for (var offset = 0; offset + Rgba8BytesPerPixel <= rgba.Length; offset += Rgba8BytesPerPixel)
         {
-            if (rgba[offset] == 255 && rgba[offset + 1] == 0 && rgba[offset + 2] == 255 && rgba[offset + 3] == 255)
+            if (Is565Magenta(rgba[offset], rgba[offset + 1], rgba[offset + 2]) && rgba[offset + 3] == byte.MaxValue)
             {
                 rgba[offset + 3] = 0;
             }
         }
     }
+
+    private static bool Is565Magenta(byte red, byte green, byte blue) =>
+        ToRgb565(red, green, blue) == MagentaRgb565;
+
+    private static ushort ToRgb565(byte red, byte green, byte blue) =>
+        (ushort)(((red >> 3) << 11) | ((green >> 2) << 5) | (blue >> 3));
 }
