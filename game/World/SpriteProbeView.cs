@@ -1,5 +1,6 @@
 using Godot;
 using TheLastGate.Assets;
+using TheLastGate.Hud;
 
 namespace TheLastGate.World;
 
@@ -22,6 +23,13 @@ public partial class SpriteProbeView : PanelContainer
 
     public override void _Process(double delta)
     {
+        if (GetViewport().GuiGetHoveredControl() is ItemSlotView { ShownSprite: not 0 } slot)
+        {
+            Visible = true;
+            readout.Text = $"item {slot.ShownSprite}";
+            return;
+        }
+
         var sprites = World.SpritesUnder(GetViewport().GetMousePosition());
         Visible = sprites != null;
         if (sprites is { } shown)
