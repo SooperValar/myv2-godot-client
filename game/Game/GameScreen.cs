@@ -11,6 +11,7 @@ using TheLastGate.Characters;
 using TheLastGate.Config;
 using TheLastGate.Hud;
 using TheLastGate.Items;
+using TheLastGate.Macros;
 using TheLastGate.Map;
 using TheLastGate.Net;
 using TheLastGate.Planner;
@@ -44,6 +45,7 @@ public partial class GameScreen : Control
     private bool itemTooltips;
     private ConnectionState lastConnectionState;
     private LoginHandoff login = null!;
+    private MacroKeeper? macroKeeper;
     private MapNotesKeeper? mapNotes;
     private bool newCharacterSaved;
     private PacketCounter? packetCounter;
@@ -309,6 +311,8 @@ public partial class GameScreen : Control
         hudView.NotesSetAsideFile = mapNotes is { WasSetAside: true } ? mapNotes.FileName : null;
         hudView.MapNotes = mapNotes?.Notes;
         hudView.SaveMapNotes = mapNotes == null ? null : mapNotes.Save;
+        macroKeeper = new MacroKeeper(login.Server);
+        hudView.Macros = new CharacterMacros(macroKeeper.Lines, () => login.Record.Key.Name, macroKeeper.Save);
         hudView.Show(gameState, gameSession, fonts, Counted("Player", SendAction));
         if (Timings.Recorder != null && packetCounter != null)
         {

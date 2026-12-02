@@ -20,6 +20,7 @@ using TheLastGate.Hud.Smith;
 using TheLastGate.Hud.TextWindow;
 using TheLastGate.Hud.Waypoints;
 using TheLastGate.Items;
+using TheLastGate.Macros;
 using TheLastGate.Map;
 using TheLastGate.Net;
 using TheLastGate.Notes;
@@ -123,6 +124,8 @@ public partial class HudView : Control
     }
 
     public PlannerChoicesKeeper? PlannerChoices { get; set; }
+
+    public CharacterMacros? Macros { get; set; }
 
     public IReadOnlyList<FontOption> FontChoices { get; set; } = [];
 
@@ -421,6 +424,10 @@ public partial class HudView : Control
             if (line != null)
             {
                 ClientSettings?.Reset(window.Tab);
+                if (window.Tab == OptionsTab.Macros)
+                {
+                    Macros?.Clear();
+                }
             }
 
             return line;
@@ -428,6 +435,11 @@ public partial class HudView : Control
         optionsWindow.ScreenGammaChanged += gamma => ChangeClientSettings(settings => settings.ScreenGamma = gamma);
         optionsWindow.WorldGammaChanged += gamma => ChangeClientSettings(settings => settings.WorldGamma = gamma);
         optionsWindow.FontChosen += id => ChangeClientSettings(settings => settings.FontId = id);
+        optionsWindow.MacroTextChanged += (slot, text) =>
+        {
+            Macros?.Set(slot, text);
+            ShowOptions();
+        };
         optionsWindow.BackgroundOpacityChanged += (window, opacity) =>
             ChangeClientSettings(settings => settings.BackgroundOpacity[window] = opacity);
         optionsWindow.AccessibilityChanged += (option, isOn) => ChangeClientSettings(settings =>
@@ -799,6 +811,16 @@ public partial class HudView : Control
         if (id == "gc_attack_hotkey")
         {
             Say(GcAttack.Line(selectedCharacter));
+            return true;
+        }
+
+        if (Bindings.MacroSlot(id) != null)
+        {
+            if (Macros?.LineFor(id) is { } macro)
+            {
+                Say(macro);
+            }
+
             return true;
         }
 
@@ -1398,7 +1420,7 @@ public partial class HudView : Control
         if (gameSession != null)
         {
             var optionsWindow = GetNode<OptionsWindowView>("%OptionsWindow");
-            optionsWindow.ShowOptions(gameSession.OptionsWindow, ClientSettings, Settings);
+            optionsWindow.ShowOptions(gameSession.OptionsWindow, ClientSettings, Settings, Macros?.Lines ?? []);
             if (ClientSettings != null && FontChoices.Count > 0)
             {
                 optionsWindow.ShowFontChoices(FontChoices, ClientSettings.FontId);
