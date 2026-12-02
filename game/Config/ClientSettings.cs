@@ -44,7 +44,6 @@ public sealed class ClientSettings
             : null;
         WindowMaximized = file.GetValue(DisplaySection, WindowMaximizedKey, false).AsBool();
         Shadows = file.GetValue(DisplaySection, "shadows", true).AsBool();
-        DarkMode = file.GetValue(DisplaySection, "dark_mode", false).AsBool();
         SoundEnabled = file.GetValue(AudioSection, "sound_enabled", true).AsBool();
         SoundVolume = Math.Clamp(
             file.GetValue(AudioSection, "sound_volume", MaxSoundVolume).AsInt32(),
@@ -97,7 +96,6 @@ public sealed class ClientSettings
     public Vector2I? WindowSize { get; set; }
     public bool WindowMaximized { get; set; }
     public bool Shadows { get; set; }
-    public bool DarkMode { get; set; }
     public bool SoundEnabled { get; set; }
     public int SoundVolume { get; set; }
     public CharacterHistory CharacterHistory { get; }
@@ -234,7 +232,6 @@ public sealed class ClientSettings
         file.SetValue(DisplaySection, WindowMaximizedKey, WindowMaximized);
 
         file.SetValue(DisplaySection, "shadows", Shadows);
-        file.SetValue(DisplaySection, "dark_mode", DarkMode);
         file.SetValue(AudioSection, "sound_enabled", SoundEnabled);
         file.SetValue(AudioSection, "sound_volume", SoundVolume);
         file.SetValue(DisplaySection, "cursor_scale", CursorScale);
