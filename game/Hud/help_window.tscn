@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://cqt8jkszprfk3" path="res://Hud/HelpWindowView.cs" id="1_view"]
 [ext_resource type="Theme" uid="uid://bxevvm0ssb2pb" path="res://themes/OptionsTheme.tres" id="2_theme"]
-[ext_resource type="Script" uid="uid://73lezprqfzqlh" path="res://Hud/DataTable.cs" id="3_table"]
+[ext_resource type="Script" uid="uid://7sg236letir1" path="res://Hud/HelpTable.cs" id="3_table"]
 
 [node name="HelpWindow" type="CenterContainer" unique_id=1596132346]
 visible = false

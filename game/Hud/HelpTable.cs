@@ -3,12 +3,13 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using Godot;
+using TheLastGate.Procedural;
 
 namespace TheLastGate.Hud;
 
 // The first column holds each row's name, after its swatch; the rest are right-aligned values.
 [Tool]
-public partial class DataTable : VBoxContainer
+public partial class HelpTable : VBoxContainer
 {
     private const string RowStyle = "TableRow";
     private const string HoverRowStyle = "TableRowHover";
@@ -17,9 +18,9 @@ public partial class DataTable : VBoxContainer
     private readonly List<Control> rows = [];
     private IReadOnlyList<TableColumn> columns = [];
 
-    public event Action<int>? RowClicked;
-
     [Export] public bool WrapsCells { get; set; }
+
+    public event Action<int>? RowClicked;
 
     public override void _Ready() => ThemeTypeVariation = "DataTable";
 
@@ -63,9 +64,7 @@ public partial class DataTable : VBoxContainer
     {
         var cells = row.GetChild(0);
         var nameCell = cells.GetChild(0);
-        var swatch = nameCell.GetChild<ColorRect>(0);
-        swatch.Visible = shown.Swatch != null;
-        swatch.Color = shown.Swatch ?? Colors.Transparent;
+        nameCell.GetChild<ColorRect>(0).Visible = false;
         ShowCell(nameCell.GetChild<Label>(1), shown.Cells[0]);
         for (var column = 1; column < shown.Cells.Count; column++)
         {

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using TheLastGate.Assets;
+using TheLastGate.Procedural;
 using TheLastGate.State;
 
 namespace TheLastGate.Hud;
@@ -36,18 +37,15 @@ public partial class HelpWindowView : CenterContainer, IHudContextUser
         [HelpPageNumber.Amulets] = "%AmuletsTab",
     };
 
-    private HelpPageNumber tab = HelpPageNumber.Commands;
     private readonly Dictionary<HelpPageNumber, int> subTabs = [];
     private bool allQuests;
     private int? shownQuest;
 
+    private HelpPageNumber tab = HelpPageNumber.Commands;
+
     public HelpWindowView() => AddToGroup(HudContext.Group);
 
-    public event Action? ClosePressed;
-
-    public event Action<HelpPageNumber, int>? PageRequested;
-
-    private DataTable Table => GetNode<DataTable>("%Table");
+    private HelpTable Table => GetNode<HelpTable>("%Table");
 
     private VBoxContainer Lines => GetNode<VBoxContainer>("%Lines");
 
@@ -59,6 +57,10 @@ public partial class HelpWindowView : CenterContainer, IHudContextUser
                 new AtlasTexture { Atlas = sheet, Region = CloseRegion };
         }
     }
+
+    public event Action? ClosePressed;
+
+    public event Action<HelpPageNumber, int>? PageRequested;
 
     public override void _Ready()
     {
@@ -138,11 +140,10 @@ public partial class HelpWindowView : CenterContainer, IHudContextUser
         if (table)
         {
             Table.SetColumns(
-                page.Headings.Select(
-                        heading => new TableColumn(
-                            heading.Text,
-                            heading.Width > 0 ? heading.Width : 1,
-                            LeftAligned: !heading.RightAligned))
+                page.Headings.Select(heading => new TableColumn(
+                        heading.Text,
+                        heading.Width > 0 ? heading.Width : 1,
+                        LeftAligned: !heading.RightAligned))
                     .ToArray());
             Table.ShowRows(page.Rows.Select(row => Row(row, page.Headings.Count)).ToArray());
         }
