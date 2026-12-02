@@ -16,6 +16,7 @@ public enum GeneralOption
     ItemTooltipsAlways,
     GlideMovement,
     PickTileDrawnUnderMouse,
+    GameClock,
 }
 
 public enum OptionSection
@@ -62,6 +63,11 @@ public static class GeneralOptions
             "Always show tooltips on hover. When off, hold the Item Tooltip hotkey to show them.",
             true,
             OptionSection.Informational) { Under = GeneralOption.ItemTooltips },
+        new(
+            GeneralOption.GameClock,
+            "Show the game time and moon beside the minimap.",
+            true,
+            OptionSection.Informational),
         new(
             GeneralOption.AdaptivePacing,
             "Adaptive network smoothing: lower delay on steady connections, more buffering when the connection is uneven.",

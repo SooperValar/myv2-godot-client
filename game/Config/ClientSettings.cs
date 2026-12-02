@@ -74,6 +74,7 @@ public sealed class ClientSettings
         ItemTooltipsAlways = file.GetValue(GeneralSection, "item_tooltips_always", true).AsBool();
         PickTileDrawnUnderMouse = file.GetValue(WorldSection, "pick_tile_drawn_under_mouse", false).AsBool();
         GlideMovement = file.GetValue(WorldSection, "glide_movement", false).AsBool();
+        GameClock = file.GetValue(GeneralSection, "game_clock", true).AsBool();
         LoadKeyBindings(file);
         CursorScale = Math.Clamp(
             file.GetValue(DisplaySection, "cursor_scale", DefaultCursorScale).AsSingle(),
@@ -114,6 +115,7 @@ public sealed class ClientSettings
     public bool ItemTooltipsAlways { get; set; }
     public bool PickTileDrawnUnderMouse { get; set; }
     public bool GlideMovement { get; set; }
+    public bool GameClock { get; set; }
     public float CursorScale { get; set; }
     public float ScreenGamma { get; set; }
     public float WorldGamma { get; set; }
@@ -137,6 +139,7 @@ public sealed class ClientSettings
             GeneralOption.ItemTooltipsAlways => ItemTooltipsAlways,
             GeneralOption.GlideMovement => GlideMovement,
             GeneralOption.PickTileDrawnUnderMouse => PickTileDrawnUnderMouse,
+            GeneralOption.GameClock => GameClock,
             _ => throw new UnreachableException(),
         };
         set
@@ -175,6 +178,9 @@ public sealed class ClientSettings
                     break;
                 case GeneralOption.PickTileDrawnUnderMouse:
                     PickTileDrawnUnderMouse = value;
+                    break;
+                case GeneralOption.GameClock:
+                    GameClock = value;
                     break;
                 default:
                     throw new UnreachableException();
@@ -265,6 +271,7 @@ public sealed class ClientSettings
         file.SetValue(GeneralSection, "item_tooltips_always", ItemTooltipsAlways);
         file.SetValue(WorldSection, "pick_tile_drawn_under_mouse", PickTileDrawnUnderMouse);
         file.SetValue(WorldSection, "glide_movement", GlideMovement);
+        file.SetValue(GeneralSection, "game_clock", GameClock);
         file.SetValue(
             LauncherSection,
             "character_names",

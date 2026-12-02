@@ -192,6 +192,7 @@ public partial class GameScreen : Control
         CursorShapes.Register(settings.CursorScale);
         gameState.ItemLooks.Enabled = settings.ItemTooltips;
         itemTooltips = settings.ItemTooltips;
+        gameState.Clock.Enabled = settings.GameClock;
         gameSession.UseQueue.Enabled = settings.UseQueue;
         gameSession.GiveMore.Enabled = settings.GiveMore;
         pacer.Adaptive = settings.AdaptivePacing;
@@ -336,6 +337,15 @@ public partial class GameScreen : Control
         gameState.TickReports.Send = Counted("TickReports", connection.SendCommand);
         gameState.NameRequests.Send = Counted("NameRequests", connection.SendCommand);
         gameSession.AutoWalk.Send = Counted("AutoWalk", connection.SendCommand);
+        var sendClock = Counted("GameClock", connection.SendCommand);
+        gameState.Clock.Say = text =>
+        {
+            foreach (var packet in ChatPackets.Say(text))
+            {
+                sendClock(packet);
+            }
+        };
+        gameState.Clock.Enabled = clientSettings.GameClock;
         screenGamma = new ScreenGammaLayer();
         AddChild(screenGamma);
         screenGamma.ShowGamma(clientSettings.ScreenGamma);
