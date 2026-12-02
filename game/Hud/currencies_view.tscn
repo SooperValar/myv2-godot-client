@@ -29,6 +29,7 @@ mouse_filter = 2
 theme_override_constants/separation = 0
 
 [node name="MoneyRow" type="HBoxContainer" parent="Frame/Rows" unique_id=2117964789]
+custom_minimum_size = Vector2(0, 14)
 layout_mode = 2
 size_flags_vertical = 3
 mouse_filter = 2
@@ -80,6 +81,7 @@ horizontal_alignment = 2
 script = ExtResource("3_label")
 
 [node name="StrongholdRow" type="HBoxContainer" parent="Frame/Rows" unique_id=1064381557]
+custom_minimum_size = Vector2(0, 14)
 layout_mode = 2
 size_flags_vertical = 3
 mouse_filter = 2
@@ -131,6 +133,7 @@ horizontal_alignment = 2
 script = ExtResource("3_label")
 
 [node name="CasinoRow" type="HBoxContainer" parent="Frame/Rows" unique_id=1631850373]
+custom_minimum_size = Vector2(0, 14)
 layout_mode = 2
 size_flags_vertical = 3
 mouse_filter = 2
@@ -182,6 +185,7 @@ horizontal_alignment = 2
 script = ExtResource("3_label")
 
 [node name="ContractRow" type="HBoxContainer" parent="Frame/Rows" unique_id=1583249558]
+custom_minimum_size = Vector2(0, 14)
 layout_mode = 2
 size_flags_vertical = 3
 mouse_filter = 2

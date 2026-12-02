@@ -45,7 +45,7 @@ public class HudLayoutTests
     }
 
     [TestCase("Inventory", 258, 3, 357, 106)]
-    [TestCase("Currencies", 260, 109, 170, 60)]
+    [TestCase("Currencies", 260, 109, 170, 18)]
     [TestCase("MoneyButtons", 431, 109, 134, 32)]
     [TestCase("Attributes", 3, 3, 232, 116)]
     [TestCase("Skills", 3, 129, 245, 158)]

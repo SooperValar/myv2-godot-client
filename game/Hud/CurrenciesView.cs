@@ -10,6 +10,12 @@ public partial class CurrenciesView : Control
     private const string CasinoName = "Casino";
     private const string ContractName = "Contract";
 
+    public override void _Ready()
+    {
+        var frame = GetNode<Control>("Frame");
+        frame.MinimumSizeChanged += () => Size = Size with { Y = frame.GetCombinedMinimumSize().Y };
+    }
+
     public void Show(PlayerState player)
     {
         GetNode<Label>("%Money").Text = Currencies.MoneyText(player.Gold);
