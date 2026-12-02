@@ -10,3 +10,6 @@ data/**/*.wav filter=lfs diff=lfs merge=lfs -text
 art/**/*.[pP][nN][gG] filter=lfs diff=lfs merge=lfs -text
 art/**/*.[bB][mM][pP] filter=lfs diff=lfs merge=lfs -text
 data/**/*.ttf filter=lfs diff=lfs merge=lfs -text
+
+# Windows runs batch files with CRLF line endings.
+*.bat text eol=crlf
