@@ -191,7 +191,6 @@ public sealed class ClientSettings
                     this[row.Option] = row.Default;
                 }
 
-                CursorScale = DefaultCursorScale;
                 break;
             case OptionsTab.Audio:
                 SoundEnabled = true;
@@ -201,6 +200,7 @@ public sealed class ClientSettings
                 BindingActions.ResetAll();
                 break;
             case OptionsTab.Display:
+                CursorScale = DefaultCursorScale;
                 ScreenGamma = Gamma.Normal;
                 WorldGamma = Gamma.Normal;
                 FontId = FontChoice.ClassicId;

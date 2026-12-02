@@ -8,23 +8,21 @@ namespace TheLastGate.GodotTests.Windows;
 public class GeneralOptionsTests
 {
     [TestCase]
-    public void Rows_ListTheCurrentClientsOptionsFirstThenTheGodotOnes()
+    public void Rows_AreGroupedChatInformationalNetworkingMiscellaneousThenExperimental()
     {
-        AssertThat(GeneralOptions.Rows.Select(row => row.Option))
+        AssertThat(GeneralOptions.Rows.Select(row => (row.Option, row.Section)))
             .ContainsExactly(
-                GeneralOption.EscapeClosesWindowsFirst,
-                GeneralOption.GiveMore,
-                GeneralOption.UseQueue,
-                GeneralOption.EnterToTalk,
-                GeneralOption.ExpandedQuickStats,
-                GeneralOption.SkillPlanner,
-                GeneralOption.AdaptivePacing,
-                GeneralOption.ItemTooltips,
-                GeneralOption.ItemTooltipsAlways,
-                GeneralOption.GlideMovement,
-                GeneralOption.PickTileDrawnUnderMouse);
-        AssertThat(GeneralOptions.Rows.Select(row => row.GodotOnly))
-            .ContainsExactly(false, false, false, false, false, false, false, false, false, true, true);
+                (GeneralOption.EnterToTalk, OptionSection.Chat),
+                (GeneralOption.ExpandedQuickStats, OptionSection.Informational),
+                (GeneralOption.SkillPlanner, OptionSection.Informational),
+                (GeneralOption.ItemTooltips, OptionSection.Informational),
+                (GeneralOption.ItemTooltipsAlways, OptionSection.Informational),
+                (GeneralOption.AdaptivePacing, OptionSection.Networking),
+                (GeneralOption.GlideMovement, OptionSection.Networking),
+                (GeneralOption.PickTileDrawnUnderMouse, OptionSection.Networking),
+                (GeneralOption.EscapeClosesWindowsFirst, OptionSection.Miscellaneous),
+                (GeneralOption.GiveMore, OptionSection.Miscellaneous),
+                (GeneralOption.UseQueue, OptionSection.Miscellaneous));
     }
 
     [TestCase(GeneralOption.EscapeClosesWindowsFirst, "Escape closes windows before canceling movement.", true)]
@@ -108,7 +106,7 @@ public class GeneralOptionsTests
     }
 
     [TestCase]
-    public void TheSkillPlannerOption_IsTheCurrentClientsAndStartsOff()
+    public void TheSkillPlannerOption_IsInformationalAndStartsOff()
     {
         var rows = GeneralOptions.Rows.Select(row => row.Option).ToList();
         var row = GeneralOptions.Rows.Single(row => row.Option == GeneralOption.SkillPlanner);
@@ -116,7 +114,7 @@ public class GeneralOptionsTests
         AssertThat(row.Label)
             .IsEqual("Enable the skill planner: the Planner button below the skill list and its hotkey.");
         AssertThat(row.Default).IsFalse();
-        AssertThat(row.GodotOnly).IsFalse();
+        AssertThat(row.Section).IsEqual(OptionSection.Informational);
         AssertThat(rows.IndexOf(GeneralOption.SkillPlanner))
             .IsEqual(rows.IndexOf(GeneralOption.ExpandedQuickStats) + 1);
     }
