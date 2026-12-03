@@ -32,7 +32,6 @@
 [ext_resource type="Texture2D" uid="uid://3q3lxa3wlthx" path="res://Hud/compass.png" id="45_compass"]
 [ext_resource type="Script" uid="uid://37x1mum2k45v" path="res://Hud/DiamondTile.cs" id="46_tile"]
 [ext_resource type="PackedScene" uid="uid://omfycjhr66y4" path="res://Hud/game_clock_view.tscn" id="47_clock"]
-[ext_resource type="PackedScene" uid="uid://dlh5ylohmbp7" path="res://Hud/Depot/depot_characters.tscn" id="47_depotcharacters"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_ffhql"]
 
