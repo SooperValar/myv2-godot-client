@@ -79,6 +79,7 @@ public partial class WorldView : Node2D
     private bool glideMovement;
     private bool glideRecorded;
     private Shader? glowShader;
+    private GroundPainter? groundPainter;
     private MapAction hover = MapAction.Nothing;
     private Vector2I mapShift = new(IsometricProjection.BaseMapShiftX, 0);
     private PackedScene nameplateScene = null!;
@@ -91,6 +92,7 @@ public partial class WorldView : Node2D
     public GameState State { get; set; } = null!;
     public GameSession Session { get; set; } = null!;
     public SpriteLoader Sprites { get; set; } = null!;
+
     public IFontSet Fonts { get; set; } = null!;
     public bool HideWalls { get; set; } = true;
     public bool ShowNames { get; set; } = true;
@@ -464,6 +466,7 @@ public partial class WorldView : Node2D
         }
 
         Array.Fill(shownShadows, UnshownSprite);
+        groundPainter?.Forget();
         Refresh();
     }
 
@@ -506,7 +509,7 @@ public partial class WorldView : Node2D
 
         var tileIndex = (int)column + (int)row * WorldMap.Size;
         return new TileSprites(
-            floors.ShownSprites[tileIndex],
+            State.Map.Tiles[tileIndex].BackgroundSprite,
             objects.ShownSprites[tileIndex],
             characters.ShownSprites[tileIndex]);
     }
@@ -571,7 +574,7 @@ public partial class WorldView : Node2D
         Show(
             floors,
             tileIndex,
-            MapSpriteRules.FloorSprite(tile, Session.MapFrames.TickCount),
+            ShownFloor(tile, column, row),
             new SpriteLook(
                 tile.Light,
                 environmentTint,
@@ -607,6 +610,27 @@ public partial class WorldView : Node2D
                 TierOutline.OfCharacter(tile.Glow)));
         ShowShadow(tileIndex, character);
         return selected;
+    }
+
+    private int ShownFloor(in MapTile tile, int column, int row)
+    {
+        Span<int> neighbourFloors = stackalloc int[GroundBlend.NeighbourhoodSize];
+        for (var stepY = -1; stepY <= 1; stepY++)
+        {
+            for (var stepX = -1; stepX <= 1; stepX++)
+            {
+                var (neighbourColumn, neighbourRow) = (column + stepX, row + stepY);
+                neighbourFloors[GroundBlend.Cell(stepX, stepY)] =
+                    neighbourColumn is >= 0 and < WorldMap.Size && neighbourRow is >= 0 and < WorldMap.Size
+                        ? MapSpriteRules.FloorSprite(
+                            State.Map.Tiles[neighbourRow * WorldMap.Size + neighbourColumn],
+                            Session.MapFrames.TickCount)
+                        : 0;
+            }
+        }
+
+        groundPainter ??= new GroundPainter(Sprites);
+        return groundPainter.ShownFloor(neighbourFloors[GroundBlend.CentreCell], tile.X, tile.Y, neighbourFloors);
     }
 
     private void ShowShadow(int tileIndex, int characterSprite)
@@ -1046,7 +1070,12 @@ public partial class WorldView : Node2D
         if (layer.ShownSprites[tileIndex] != spriteNumber)
         {
             layer.ShownSprites[tileIndex] = spriteNumber;
-            var texture = spriteNumber == 0 ? null : Sprites.GetTexture(spriteNumber);
+            var texture = spriteNumber switch
+            {
+                0 => null,
+                <= GroundPainter.FirstPaintedKey => groundPainter?.PaintedTexture(spriteNumber),
+                _ => Sprites.GetTexture(spriteNumber),
+            };
             node.Texture = texture;
             node.Visible = texture != null;
             if (texture != null)

@@ -1,0 +1,148 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using Godot;
+using TheLastGate.Assets;
+
+namespace TheLastGate.World;
+
+// A tile where two grounds meet is painted here and shown under a key below zero, so the floor layer can keep telling
+// tiles apart by number alone.
+public sealed class GroundPainter(SpriteLoader sprites)
+{
+    public const int FirstPaintedKey = -1000;
+
+    private const int SpriteSize = 32;
+    private const int MostPaintedTiles = 6000;
+    private const float LipDarkening = 0.7f;
+    private static readonly Color LiftedTint = new(1.12f, 1.15f, 1.05f);
+
+    private readonly Dictionary<(int MapX, int MapY, long Neighbourhood), int> keysByTile = [];
+    private readonly Dictionary<GroundKind, bool> kindHasArt = [];
+    private readonly GroundKind?[] neighbourhood = new GroundKind?[GroundBlend.NeighbourhoodSize];
+    private readonly Dictionary<int, ImageTexture> paintedTextures = [];
+    private readonly Dictionary<int, Image?> pieceImages = [];
+    private int nextKey = FirstPaintedKey;
+
+    public bool Enabled { get; set; } = true;
+
+    public int ShownFloor(int floorSprite, int mapX, int mapY, ReadOnlySpan<int> neighbourFloors)
+    {
+        if (!Enabled || GroundKinds.Of(floorSprite) is not { } kind || !HasArt(kind))
+        {
+            return floorSprite;
+        }
+
+        long signature = 0;
+        for (var cell = 0; cell < GroundBlend.NeighbourhoodSize; cell++)
+        {
+            var neighbour = GroundKinds.Of(neighbourFloors[cell]);
+            neighbourhood[cell] = neighbour != null && HasArt(neighbour) ? neighbour : null;
+            signature = signature * (GroundKinds.All.Count + 1) + IndexOf(neighbourhood[cell]);
+        }
+
+        if (!GroundBlend.NeedsBlend(neighbourhood))
+        {
+            return GroundKinds.PieceFor(kind, mapX, mapY);
+        }
+
+        if (keysByTile.TryGetValue((mapX, mapY, signature), out var key))
+        {
+            return key;
+        }
+
+        if (paintedTextures.Count >= MostPaintedTiles)
+        {
+            keysByTile.Clear();
+            paintedTextures.Clear();
+        }
+
+        key = nextKey--;
+        keysByTile[(mapX, mapY, signature)] = key;
+        paintedTextures[key] = Paint(mapX, mapY);
+        return key;
+    }
+
+    public Texture2D? PaintedTexture(int key) => paintedTextures.GetValueOrDefault(key);
+
+    public void Forget()
+    {
+        keysByTile.Clear();
+        paintedTextures.Clear();
+        pieceImages.Clear();
+        kindHasArt.Clear();
+    }
+
+    private static int IndexOf(GroundKind? kind)
+    {
+        for (var kindIndex = 0; kindIndex < GroundKinds.All.Count; kindIndex++)
+        {
+            if (GroundKinds.All[kindIndex] == kind)
+            {
+                return kindIndex + 1;
+            }
+        }
+
+        return 0;
+    }
+
+    private bool HasArt(GroundKind kind)
+    {
+        if (!kindHasArt.TryGetValue(kind, out var hasArt))
+        {
+            hasArt = PieceImage(kind.FirstPiece) != null;
+            kindHasArt[kind] = hasArt;
+        }
+
+        return hasArt;
+    }
+
+    private ImageTexture Paint(int mapX, int mapY)
+    {
+        var image = Image.CreateEmpty(SpriteSize, SpriteSize, false, Image.Format.Rgba8);
+        foreach (var pixel in GroundBlend.Pixels(mapX, mapY, neighbourhood))
+        {
+            var piece = PieceImage(GroundKinds.PieceFor(pixel.Kind, mapX, mapY));
+            if (piece == null)
+            {
+                continue;
+            }
+
+            var colour = piece.GetPixel(pixel.PixelX, pixel.PixelY);
+            image.SetPixel(
+                pixel.PixelX,
+                pixel.PixelY,
+                pixel.Shade switch
+                {
+                    GroundShade.Plain => colour,
+                    GroundShade.Lip => new Color(
+                        colour.R * LipDarkening,
+                        colour.G * LipDarkening,
+                        colour.B * LipDarkening),
+                    GroundShade.Lifted => new Color(
+                        Math.Min(1, colour.R * LiftedTint.R),
+                        Math.Min(1, colour.G * LiftedTint.G),
+                        Math.Min(1, colour.B * LiftedTint.B)),
+                    _ => throw new UnreachableException(),
+                });
+        }
+
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    private Image? PieceImage(int spriteNumber)
+    {
+        if (!pieceImages.TryGetValue(spriteNumber, out var image))
+        {
+            image = sprites.GetTexture(spriteNumber)?.GetImage();
+            if (image != null && image.GetFormat() != Image.Format.Rgba8)
+            {
+                image.Convert(Image.Format.Rgba8);
+            }
+
+            pieceImages[spriteNumber] = image;
+        }
+
+        return image;
+    }
+}
