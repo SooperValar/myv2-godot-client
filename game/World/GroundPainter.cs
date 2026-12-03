@@ -13,6 +13,7 @@ public sealed class GroundPainter(SpriteLoader sprites)
     public const int FirstPaintedKey = -1000;
 
     private const int SpriteSize = 32;
+    private const int BytesPerPixel = 4;
     private const int MostPaintedTiles = 6000;
     private const float LipDarkening = 0.7f;
     private static readonly Color LiftedTint = new(1.12f, 1.15f, 1.05f);
@@ -22,6 +23,7 @@ public sealed class GroundPainter(SpriteLoader sprites)
     private readonly GroundKind?[] neighbourhood = new GroundKind?[GroundBlend.NeighbourhoodSize];
     private readonly Dictionary<int, ImageTexture> paintedTextures = [];
     private readonly Dictionary<int, Image?> pieceImages = [];
+    private readonly Dictionary<int, byte[]?> piecePixels = [];
     private int nextKey = FirstPaintedKey;
 
     public bool Enabled { get; set; } = true;
@@ -70,6 +72,7 @@ public sealed class GroundPainter(SpriteLoader sprites)
         keysByTile.Clear();
         paintedTextures.Clear();
         pieceImages.Clear();
+        piecePixels.Clear();
         kindHasArt.Clear();
     }
 
@@ -99,35 +102,46 @@ public sealed class GroundPainter(SpriteLoader sprites)
 
     private ImageTexture Paint(int mapX, int mapY)
     {
-        var image = Image.CreateEmpty(SpriteSize, SpriteSize, false, Image.Format.Rgba8);
+        var pixels = new byte[SpriteSize * SpriteSize * BytesPerPixel];
         foreach (var pixel in GroundBlend.Pixels(mapX, mapY, neighbourhood))
         {
-            var piece = PieceImage(GroundKinds.PieceFor(pixel.Kind, mapX, mapY));
-            if (piece == null)
+            if (PiecePixels(GroundKinds.PieceFor(pixel.Kind, mapX, mapY)) is not { } piece)
             {
                 continue;
             }
 
-            var colour = piece.GetPixel(pixel.PixelX, pixel.PixelY);
-            image.SetPixel(
-                pixel.PixelX,
-                pixel.PixelY,
-                pixel.Shade switch
-                {
-                    GroundShade.Plain => colour,
-                    GroundShade.Lip => new Color(
-                        colour.R * LipDarkening,
-                        colour.G * LipDarkening,
-                        colour.B * LipDarkening),
-                    GroundShade.Lifted => new Color(
-                        Math.Min(1, colour.R * LiftedTint.R),
-                        Math.Min(1, colour.G * LiftedTint.G),
-                        Math.Min(1, colour.B * LiftedTint.B)),
-                    _ => throw new UnreachableException(),
-                });
+            var offset = (pixel.PixelY * SpriteSize + pixel.PixelX) * BytesPerPixel;
+            var (red, green, blue) = pixel.Shade switch
+            {
+                GroundShade.Plain => (1f, 1f, 1f),
+                GroundShade.Lip => (LipDarkening, LipDarkening, LipDarkening),
+                GroundShade.Lifted => (LiftedTint.R, LiftedTint.G, LiftedTint.B),
+                _ => throw new UnreachableException(),
+            };
+            pixels[offset] = Shaded(piece[offset], red);
+            pixels[offset + 1] = Shaded(piece[offset + 1], green);
+            pixels[offset + 2] = Shaded(piece[offset + 2], blue);
+            pixels[offset + 3] = piece[offset + 3];
         }
 
-        return ImageTexture.CreateFromImage(image);
+        return ImageTexture.CreateFromImage(
+            Image.CreateFromData(SpriteSize, SpriteSize, false, Image.Format.Rgba8, pixels));
+    }
+
+    private static byte Shaded(byte channel, float factor) => (byte)Math.Min(byte.MaxValue, channel * factor);
+
+    private byte[]? PiecePixels(int spriteNumber)
+    {
+        if (!piecePixels.TryGetValue(spriteNumber, out var pixels))
+        {
+            var image = PieceImage(spriteNumber);
+            pixels = image != null && image.GetWidth() == SpriteSize && image.GetHeight() == SpriteSize
+                ? image.GetData()
+                : null;
+            piecePixels[spriteNumber] = pixels;
+        }
+
+        return pixels;
     }
 
     private Image? PieceImage(int spriteNumber)

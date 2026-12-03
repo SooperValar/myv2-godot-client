@@ -27,6 +27,8 @@ public static class GroundBlend
     private const int SmallPeriod = 8;
     private const double LargeWarp = 0.12;
     private const double SmallWarp = 0.28;
+    private const int WarpStepsPerTile = 32;
+    private const int WarpTableSide = LargePeriod * WarpStepsPerTile;
 
     private static readonly Wave[] LargeWaves =
     [
@@ -44,6 +46,7 @@ public static class GroundBlend
     private static readonly WaveSet WarpLargeU = new(LargeWaves, LargePeriod, 93);
     private static readonly WaveSet WarpSmallV = new(SmallWaves, SmallPeriod, 97);
     private static readonly WaveSet WarpLargeV = new(LargeWaves, LargePeriod, 95);
+    private static readonly Lazy<(float[] U, float[] V)> WarpTable = new(BuildWarpTable);
 
     private static readonly (double Across, double Down)[] LipProbes =
         [(LipReach, 0), (-LipReach, 0), (0, LipReach), (0, -LipReach)];
@@ -126,9 +129,45 @@ public static class GroundBlend
         return neighbourhood[Cell(stepX, stepY)] ?? centre;
     }
 
-    private static (double U, double V) Warp(double mapU, double mapV) =>
-        (mapU + SmallWarp * (WarpSmallU.At(mapU, mapV) - 0.5) + LargeWarp * (WarpLargeU.At(mapU, mapV) - 0.5),
-            mapV + SmallWarp * (WarpSmallV.At(mapU, mapV) - 0.5) + LargeWarp * (WarpLargeV.At(mapU, mapV) - 0.5));
+    // The edge shape repeats every LargePeriod tiles, so it is worked out once into a table instead of for every pixel.
+    private static (double U, double V) Warp(double mapU, double mapV)
+    {
+        var column = WarpTableIndex(mapU);
+        var row = WarpTableIndex(mapV);
+        var offset = row * WarpTableSide + column;
+        return (mapU + WarpTable.Value.U[offset], mapV + WarpTable.Value.V[offset]);
+    }
+
+    private static int WarpTableIndex(double mapCoordinate)
+    {
+        var withinPeriod = mapCoordinate % LargePeriod;
+        if (withinPeriod < 0)
+        {
+            withinPeriod += LargePeriod;
+        }
+
+        return Math.Min(WarpTableSide - 1, (int)(withinPeriod * WarpStepsPerTile));
+    }
+
+    private static (float[] U, float[] V) BuildWarpTable()
+    {
+        var shiftsU = new float[WarpTableSide * WarpTableSide];
+        var shiftsV = new float[WarpTableSide * WarpTableSide];
+        for (var row = 0; row < WarpTableSide; row++)
+        {
+            for (var column = 0; column < WarpTableSide; column++)
+            {
+                var (mapU, mapV) = ((column + 0.5) / WarpStepsPerTile, (row + 0.5) / WarpStepsPerTile);
+                var offset = row * WarpTableSide + column;
+                shiftsU[offset] = (float)(SmallWarp * (WarpSmallU.At(mapU, mapV) - 0.5)
+                    + LargeWarp * (WarpLargeU.At(mapU, mapV) - 0.5));
+                shiftsV[offset] = (float)(SmallWarp * (WarpSmallV.At(mapU, mapV) - 0.5)
+                    + LargeWarp * (WarpLargeV.At(mapU, mapV) - 0.5));
+            }
+        }
+
+        return (shiftsU, shiftsV);
+    }
 
     private static (int, int, double, double)[] Diamond()
     {
