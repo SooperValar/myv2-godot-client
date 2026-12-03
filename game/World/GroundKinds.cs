@@ -10,7 +10,7 @@ public static class GroundKinds
     public static readonly GroundKind MarshGrass = new("marsh grass", 40256, 3, true);
     public static readonly GroundKind Path = new("path", 40272, 2, false);
     public static readonly GroundKind MarshMud = new("marsh mud", 40288, 1, false);
-    public static readonly GroundKind MurkyWater = new("murky water", 40304, 0, false);
+    public static readonly GroundKind MurkyWater = new("murky water", 40304, 0, false, true);
 
     public static readonly IReadOnlyList<GroundKind> All = [Grass, MarshGrass, Path, MarshMud, MurkyWater];
 

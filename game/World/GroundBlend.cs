@@ -8,9 +8,11 @@ public enum GroundShade
     Plain,
     Lip,
     Lifted,
+    BankWall,
+    BankShadow,
 }
 
-public readonly record struct GroundPixel(int PixelX, int PixelY, GroundKind Kind, GroundShade Shade);
+public readonly record struct GroundPixel(int PixelX, int PixelY, GroundKind Kind, GroundShade Shade, int Depth = 0);
 
 public static class GroundBlend
 {
@@ -30,6 +32,9 @@ public static class GroundBlend
     private const int WarpStepsPerTile = 32;
     private const double PullRadius = 1.0;
     private const double CornerSharpness = 4;
+    private const int BankHeight = 4;
+    private const int BankShadowLength = 3;
+    private const double TileStepPerScreenPixel = 1.0 / 16;
     private const int WarpTableSide = LargePeriod * WarpStepsPerTile;
 
     private static readonly Wave[] LargeWaves =
@@ -86,11 +91,48 @@ public static class GroundBlend
             var mapU = mapX + 0.5 + (across + down) / 2;
             var mapV = mapY + 0.5 + (across - down) / 2;
             var kind = GroundAt(mapX, mapY, mapU, mapV, centre, neighbourhood);
+            if (kind.Sunken && BankAbove(mapX, mapY, mapU, mapV, centre, neighbourhood) is { } bank)
+            {
+                pixels.Add(
+                    bank.Below <= BankHeight
+                        ? new GroundPixel(pixelX, pixelY, kind, GroundShade.BankWall, bank.Below - 1)
+                        : new GroundPixel(pixelX, pixelY, kind, GroundShade.BankShadow));
+                continue;
+            }
+
             pixels.Add(
                 new GroundPixel(pixelX, pixelY, kind, ShadeAt(mapX, mapY, mapU, mapV, kind, centre, neighbourhood)));
         }
 
         return pixels;
+    }
+
+    // Sunken ground (water) shows the bank's earth face on its far side, the side up the screen: the land's edge is
+    // the top of the wall, and below the wall the water lies in its shadow for a few pixels.
+    private static (int Below, bool Unused)? BankAbove(
+        int mapX,
+        int mapY,
+        double mapU,
+        double mapV,
+        GroundKind centre,
+        ReadOnlySpan<GroundKind?> neighbourhood)
+    {
+        for (var pixelsUp = 1; pixelsUp <= BankHeight + BankShadowLength; pixelsUp++)
+        {
+            var above = GroundAt(
+                mapX,
+                mapY,
+                mapU - pixelsUp * TileStepPerScreenPixel,
+                mapV + pixelsUp * TileStepPerScreenPixel,
+                centre,
+                neighbourhood);
+            if (!above.Sunken)
+            {
+                return (pixelsUp, false);
+            }
+        }
+
+        return null;
     }
 
     private static GroundShade ShadeAt(

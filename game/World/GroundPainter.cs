@@ -16,7 +16,11 @@ public sealed class GroundPainter(SpriteLoader sprites)
     private const int BytesPerPixel = 4;
     private const int MostPaintedTiles = 6000;
     private const float LipDarkening = 0.7f;
+    private const float BankShadowDarkening = 0.72f;
     private static readonly Color LiftedTint = new(1.12f, 1.15f, 1.05f);
+
+    private static readonly (byte Red, byte Green, byte Blue)[] BankColours =
+        [(124, 100, 68), (98, 78, 54), (80, 63, 44), (64, 50, 36)];
 
     private readonly Dictionary<(int MapX, int MapY, long Neighbourhood), int> keysByTile = [];
     private readonly Dictionary<GroundKind, bool> kindHasArt = [];
@@ -111,11 +115,20 @@ public sealed class GroundPainter(SpriteLoader sprites)
             }
 
             var offset = (pixel.PixelY * SpriteSize + pixel.PixelX) * BytesPerPixel;
+            if (pixel.Shade == GroundShade.BankWall)
+            {
+                var bank = BankColours[Math.Min(pixel.Depth, BankColours.Length - 1)];
+                (pixels[offset], pixels[offset + 1], pixels[offset + 2], pixels[offset + 3]) =
+                    (bank.Red, bank.Green, bank.Blue, piece[offset + 3]);
+                continue;
+            }
+
             var (red, green, blue) = pixel.Shade switch
             {
                 GroundShade.Plain => (1f, 1f, 1f),
                 GroundShade.Lip => (LipDarkening, LipDarkening, LipDarkening),
                 GroundShade.Lifted => (LiftedTint.R, LiftedTint.G, LiftedTint.B),
+                GroundShade.BankShadow => (BankShadowDarkening, BankShadowDarkening, BankShadowDarkening),
                 _ => throw new UnreachableException(),
             };
             pixels[offset] = Shaded(piece[offset], red);
