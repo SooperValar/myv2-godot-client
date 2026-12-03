@@ -7,11 +7,13 @@ namespace TheLastGate.GodotTests.World;
 [TestSuite]
 public class GroundScatterTests
 {
-    private const int FirstScatterSprite = 40320;
-    private const int LastScatterSprite = 40359;
+    private const int FirstGrassTuft = 40320;
+    private const int LastGrassTuft = 40327;
 
     [TestCase(GroundPainter.FirstPaintedKey)]
     [TestCase(551)]
+    [TestCase(40272)]
+    [TestCase(40304)]
     [TestCase(1118)]
     public void SpriteFor_LeavesEverythingButPlainGroundPiecesBare(int shownFloor)
     {
@@ -21,15 +23,15 @@ public class GroundScatterTests
     }
 
     [TestCase]
-    public void SpriteFor_ScattersSomeGrassWithItsOwnThings()
+    public void SpriteFor_ScattersTuftsOverSomeGrass()
     {
         var sprites = Enumerable.Range(0, 1000)
             .Select(mapX => GroundScatter.SpriteFor(GroundKinds.PieceFor(GroundKinds.Grass, mapX, 7), mapX, 7))
             .Where(sprite => sprite != 0)
             .ToList();
 
-        AssertThat(sprites.Count).IsBetween(150, 300);
-        AssertThat(sprites.All(sprite => sprite is >= FirstScatterSprite and <= LastScatterSprite)).IsTrue();
+        AssertThat(sprites.Count).IsBetween(100, 200);
+        AssertThat(sprites.All(sprite => sprite is >= FirstGrassTuft and <= LastGrassTuft)).IsTrue();
     }
 
     [TestCase]
