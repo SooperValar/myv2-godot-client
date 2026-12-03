@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using TheLastGate.State;
 
 namespace TheLastGate.World;
@@ -27,10 +29,18 @@ public static class MapSpriteRules
     private const int FirstNewArch = 36400;
     private const int AfterNewArches = 36410;
     private const int FirstNewTree = 38100;
-    private const int FirstNewTreeStump = 38164;
-    private const int NewTreeStumps = 4;
+    private const int AfterNewTreeStumps = 38169;
+    private const int OwnStumpOffset = 500;
 
     private static readonly int[] TreesWithStumps = [320, 356, 358, 360, 362, 880, 882, 884, 1112, 1114, 1116, 1238, 1240];
+
+    // MyV2's own trees (Dec 2): each has its own stump, cut from its trunk, at sprite + 500 (38600-38663). The stumps and
+    // logs placed as scenery in the same block (38112, 38124, 38134, 38144, 38158, 38164-38168) are low already.
+    private static readonly HashSet<int> NewTreesWithOwnStumps =
+    [
+        .. Enumerable.Range(38100, 12), .. Enumerable.Range(38120, 4), .. Enumerable.Range(38130, 4),
+        .. Enumerable.Range(38140, 4), .. Enumerable.Range(38150, 8), .. Enumerable.Range(38160, 4),
+    ];
 
     private static readonly int[] LowMineWalls = [457, 456, 455, 466, 459, 458, 468, 467, 467];
 
@@ -123,7 +133,7 @@ public static class MapSpriteRules
         _ => false,
     };
 
-    // A hidden wall or tree draws the next sprite, except where that isn't its low version: MyV2's trees become stumps,
+    // A hidden wall or tree draws the next sprite, except where that isn't its low version: MyV2's trees become their own stumps,
     // its new walls their material's low block, and its arches stay whole (the same as merc.exe's hide_sprite).
     public static int LowSprite(int sprite)
     {
@@ -144,9 +154,12 @@ public static class MapSpriteRules
             return sprite;
         }
 
-        return sprite is >= FirstNewTree and < FirstNewTreeStump
-            ? FirstNewTreeStump + sprite % NewTreeStumps
-            : sprite + 1;
+        if (sprite is >= FirstNewTree and < AfterNewTreeStumps)
+        {
+            return NewTreesWithOwnStumps.Contains(sprite) ? sprite + OwnStumpOffset : sprite;
+        }
+
+        return sprite + 1;
     }
 
     // The last wall in each group of eight has no low version.
