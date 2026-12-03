@@ -25,8 +25,8 @@ public static class GroundBlend
     private const double LipReach = 0.07;
     private const int LargePeriod = 16;
     private const int SmallPeriod = 8;
-    private const double LargeWarp = 0.25;
-    private const double SmallWarp = 0.55;
+    private const double LargeWarp = 0.12;
+    private const double SmallWarp = 0.28;
 
     private static readonly Wave[] LargeWaves =
     [
