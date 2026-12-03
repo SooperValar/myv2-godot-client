@@ -20,6 +20,19 @@ public static class GroundKinds
 
     public static GroundKind? Of(int floorSprite) => KindsByFloor.GetValueOrDefault(floorSprite);
 
+    public static GroundKind? OfPiece(int shownFloor)
+    {
+        foreach (var kind in All)
+        {
+            if (shownFloor >= kind.FirstPiece && shownFloor < kind.FirstPiece + PiecesPerSide * PiecesPerSide)
+            {
+                return kind;
+            }
+        }
+
+        return null;
+    }
+
     public static int PieceFor(GroundKind kind, int mapX, int mapY) =>
         kind.FirstPiece + mapX % PiecesPerSide * PiecesPerSide + mapY % PiecesPerSide;
 

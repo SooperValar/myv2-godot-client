@@ -28,6 +28,7 @@ public static class GroundBlend
     private const double LargeWarp = 0.12;
     private const double SmallWarp = 0.28;
     private const int WarpStepsPerTile = 32;
+    private const double PullRadius = 1.0;
     private const int WarpTableSide = LargePeriod * WarpStepsPerTile;
 
     private static readonly Wave[] LargeWaves =
@@ -115,6 +116,8 @@ public static class GroundBlend
         return lowerNearby && kind.LiftsItsEdge ? GroundShade.Lifted : GroundShade.Plain;
     }
 
+    // Each nearby tile pulls on a pixel by how close its centre is, and the ground pulling hardest wins: borders between
+    // straight runs of tiles stay straight, while the steps of a diagonal border round off into a smooth line.
     private static GroundKind GroundAt(
         int mapX,
         int mapY,
@@ -124,9 +127,40 @@ public static class GroundBlend
         ReadOnlySpan<GroundKind?> neighbourhood)
     {
         var (warpedU, warpedV) = Warp(mapU, mapV);
-        var stepX = Math.Clamp((int)Math.Floor(warpedU) - mapX, -1, 1);
-        var stepY = Math.Clamp((int)Math.Floor(warpedV) - mapY, -1, 1);
-        return neighbourhood[Cell(stepX, stepY)] ?? centre;
+        Span<double> pulls = stackalloc double[NeighbourhoodSize];
+        for (var stepY = -1; stepY <= 1; stepY++)
+        {
+            for (var stepX = -1; stepX <= 1; stepX++)
+            {
+                var acrossU = warpedU - (mapX + stepX + 0.5);
+                var acrossV = warpedV - (mapY + stepY + 0.5);
+                var reach = Math.Max(0, 1 - (acrossU * acrossU + acrossV * acrossV) / (PullRadius * PullRadius));
+                pulls[Cell(stepX, stepY)] = reach * reach;
+            }
+        }
+
+        var strongest = centre;
+        var strongestPull = -1.0;
+        for (var cell = 0; cell < NeighbourhoodSize; cell++)
+        {
+            var kind = neighbourhood[cell] ?? centre;
+            double pull = 0;
+            for (var other = 0; other < NeighbourhoodSize; other++)
+            {
+                if ((neighbourhood[other] ?? centre) == kind)
+                {
+                    pull += pulls[other];
+                }
+            }
+
+            if (pull > strongestPull)
+            {
+                strongest = kind;
+                strongestPull = pull;
+            }
+        }
+
+        return strongest;
     }
 
     // The edge shape repeats every LargePeriod tiles, so it is worked out once into a table instead of for every pixel.

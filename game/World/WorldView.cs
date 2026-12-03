@@ -51,6 +51,7 @@ public partial class WorldView : Node2D
     private readonly Dictionary<Node, Node> placedUnder = [];
     private readonly List<Sprite2D> queuedNumberMarkers = [];
     private readonly List<Sprite2D> queuedUseMarkers = [];
+    private readonly SpriteLayer scatter = new();
     private readonly Sprite2D[] shadowNodes = new Sprite2D[TileCount];
     private readonly int[] shownShadows = new int[TileCount];
     private readonly TileEffects?[] tileEffects = new TileEffects?[TileCount];
@@ -135,7 +136,7 @@ public partial class WorldView : Node2D
             }
 
             worldGamma = value;
-            foreach (var layer in (SpriteLayer[])[floors, objects, characters])
+            foreach (var layer in (SpriteLayer[])[floors, scatter, objects, characters])
             {
                 Array.Fill(layer.ShownEffects, UnshownEffect);
             }
@@ -178,6 +179,7 @@ public partial class WorldView : Node2D
         floorLayer = AddLayer();
         objectLayer = AddLayer();
         floors.Holder = floorLayer;
+        scatter.Holder = floorLayer;
         objects.Holder = objectLayer;
         characters.Holder = objectLayer;
         for (var row = WorldMap.Size - 1; row >= 0; row--)
@@ -189,6 +191,14 @@ public partial class WorldView : Node2D
                 objects.Nodes[tileIndex] = AddSpriteNode(objectLayer, column, row);
                 characters.Nodes[tileIndex] = AddSpriteNode(objectLayer, column, row);
                 shadowNodes[tileIndex] = AddShadowNode(characters.Nodes[tileIndex]);
+            }
+        }
+
+        for (var row = WorldMap.Size - 1; row >= 0; row--)
+        {
+            for (var column = 0; column < WorldMap.Size; column++)
+            {
+                scatter.Nodes[column + row * WorldMap.Size] = AddSpriteNode(floorLayer, column, row);
             }
         }
 
@@ -461,7 +471,7 @@ public partial class WorldView : Node2D
     // A tile only loads its texture when its sprite number changes, so a new sprite swap has every tile loaded again.
     public void RedrawSprites()
     {
-        foreach (var layer in (SpriteLayer[])[floors, objects, characters])
+        foreach (var layer in (SpriteLayer[])[floors, scatter, objects, characters])
         {
             Array.Fill(layer.ShownSprites, UnshownSprite);
         }
@@ -582,15 +592,21 @@ public partial class WorldView : Node2D
         var (column, row) = (tileIndex % WorldMap.Size, tileIndex / WorldMap.Size);
         ref readonly var tile = ref State.Map.Tiles[tileIndex];
         var environmentTint = MapSpriteRules.EnvironmentTint(tile, PlainInfravision);
+        var shownFloor = ShownFloor(tile, column, row);
         Show(
             floors,
             tileIndex,
-            ShownFloor(tile, column, row),
+            shownFloor,
             new SpriteLook(
                 tile.Light,
                 environmentTint,
                 IsHighlighted(tileIndex, MapLayer.Floor),
                 areaFloors.Contains(tileIndex)));
+        Show(
+            scatter,
+            tileIndex,
+            Session.MapFrames.ItemSprite(tileIndex) == 0 ? GroundScatter.SpriteFor(shownFloor, tile.X, tile.Y) : 0,
+            new SpriteLook(tile.Light, environmentTint, false, false));
         Show(
             objects,
             tileIndex,
