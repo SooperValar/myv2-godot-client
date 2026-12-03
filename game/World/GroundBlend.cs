@@ -25,10 +25,11 @@ public static class GroundBlend
     private const double LipReach = 0.07;
     private const int LargePeriod = 16;
     private const int SmallPeriod = 8;
-    private const double LargeWarp = 0.12;
-    private const double SmallWarp = 0.28;
+    private const double LargeWarp = 0.08;
+    private const double SmallWarp = 0.18;
     private const int WarpStepsPerTile = 32;
     private const double PullRadius = 1.0;
+    private const double CornerSharpness = 4;
     private const int WarpTableSide = LargePeriod * WarpStepsPerTile;
 
     private static readonly Wave[] LargeWaves =
@@ -117,7 +118,8 @@ public static class GroundBlend
     }
 
     // Each nearby tile pulls on a pixel by how close its centre is, and the ground pulling hardest wins: borders between
-    // straight runs of tiles stay straight, while the steps of a diagonal border round off into a smooth line.
+    // straight runs of tiles stay straight, and the steps of a diagonal border only soften a little (distance is measured
+    // squarer than a circle, so corners stay fairly sharp).
     private static GroundKind GroundAt(
         int mapX,
         int mapY,
@@ -132,9 +134,12 @@ public static class GroundBlend
         {
             for (var stepX = -1; stepX <= 1; stepX++)
             {
-                var acrossU = warpedU - (mapX + stepX + 0.5);
-                var acrossV = warpedV - (mapY + stepY + 0.5);
-                var reach = Math.Max(0, 1 - (acrossU * acrossU + acrossV * acrossV) / (PullRadius * PullRadius));
+                var acrossU = Math.Abs(warpedU - (mapX + stepX + 0.5));
+                var acrossV = Math.Abs(warpedV - (mapY + stepY + 0.5));
+                var distance = Math.Pow(
+                    Math.Pow(acrossU, CornerSharpness) + Math.Pow(acrossV, CornerSharpness),
+                    1.0 / CornerSharpness);
+                var reach = Math.Max(0, 1 - distance * distance / (PullRadius * PullRadius));
                 pulls[Cell(stepX, stepY)] = reach * reach;
             }
         }
