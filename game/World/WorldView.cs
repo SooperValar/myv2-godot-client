@@ -21,6 +21,7 @@ public partial class WorldView : Node2D
     private const int DefaultTextColour = 0;
     private const int UnshownEffect = -1;
     private const int UnshownSprite = -1;
+    private const float SameScaleTolerance = 0.001f;
     private const float HighlightBrightness = 2f;
     private const float ShadowAlpha = 0.5f;
     private const string TintShaderPath = "res://World/sprite_tint.gdshader";
@@ -547,7 +548,17 @@ public partial class WorldView : Node2D
         worldCanvas.CanvasTransform = Transform2D.Identity.Scaled(new Vector2(scale, scale));
         worldCanvas.OversamplingOverride = scale;
         worldPicture.Scale = new Vector2(1f / scale, 1f / scale);
+        worldPicture.TextureFilter = ShownAtDrawnSize(windowSize / virtualSize, scale)
+            ? TextureFilterEnum.Nearest
+            : TextureFilterEnum.Linear;
     }
+
+    // Shrinking the drawn world to a window that isn't a whole multiple of it with nearest sampling drops a different
+    // set of pixel rows each frame while the map glides, so detailed ground and sprites flicker; linear sampling keeps
+    // the picture steady.
+    private static bool ShownAtDrawnSize(Vector2 windowScale, int drawnScale) =>
+        Math.Abs(windowScale.X - drawnScale) < SameScaleTolerance
+        && Math.Abs(windowScale.Y - drawnScale) < SameScaleTolerance;
 
     private Node2D AddLayer()
     {
