@@ -15,10 +15,9 @@ public static class GroundScatter
         [GroundKinds.MarshGrass] = [(MarshTufts, 140), (GrassTufts, 40)],
     };
 
-    // Only a plain piece of a ground gets scattered things: a painted edge tile or another floor never does.
-    public static int SpriteFor(int shownFloor, int mapX, int mapY)
+    public static int SpriteFor(GroundKind? kind, int mapX, int mapY)
     {
-        if (GroundKinds.OfPiece(shownFloor) is not { } kind || !ScatterByGround.TryGetValue(kind, out var choices))
+        if (kind == null || !ScatterByGround.TryGetValue(kind, out var choices))
         {
             return 0;
         }

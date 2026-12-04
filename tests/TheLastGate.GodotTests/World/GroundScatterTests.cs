@@ -10,23 +10,20 @@ public class GroundScatterTests
     private const int FirstGrassTuft = 40320;
     private const int LastGrassTuft = 40327;
 
-    [TestCase(GroundPainter.FirstPaintedKey)]
-    [TestCase(551)]
-    [TestCase(40272)]
-    [TestCase(40304)]
-    [TestCase(1118)]
-    public void SpriteFor_LeavesEverythingButPlainGroundPiecesBare(int shownFloor)
+    [TestCase]
+    public void SpriteFor_LeavesPathsMudWaterAndOtherFloorsBare()
     {
-        var scattered = Enumerable.Range(0, 400).Count(mapX => GroundScatter.SpriteFor(shownFloor, mapX, 50) != 0);
-
-        AssertThat(scattered).IsEqual(0);
+        foreach (var kind in new[] { GroundKinds.Path, GroundKinds.MarshMud, GroundKinds.MurkyWater, null })
+        {
+            AssertThat(Enumerable.Range(0, 400).Count(mapX => GroundScatter.SpriteFor(kind, mapX, 50) != 0)).IsEqual(0);
+        }
     }
 
     [TestCase]
     public void SpriteFor_ScattersTuftsOverSomeGrass()
     {
         var sprites = Enumerable.Range(0, 1000)
-            .Select(mapX => GroundScatter.SpriteFor(GroundKinds.PieceFor(GroundKinds.Grass, mapX, 7), mapX, 7))
+            .Select(mapX => GroundScatter.SpriteFor(GroundKinds.Grass, mapX, 7))
             .Where(sprite => sprite != 0)
             .ToList();
 
@@ -37,8 +34,7 @@ public class GroundScatterTests
     [TestCase]
     public void SpriteFor_IsTheSameEveryTimeForAPlace()
     {
-        var piece = GroundKinds.PieceFor(GroundKinds.MarshGrass, 431, 760);
-
-        AssertThat(GroundScatter.SpriteFor(piece, 431, 760)).IsEqual(GroundScatter.SpriteFor(piece, 431, 760));
+        AssertThat(GroundScatter.SpriteFor(GroundKinds.MarshGrass, 431, 760))
+            .IsEqual(GroundScatter.SpriteFor(GroundKinds.MarshGrass, 431, 760));
     }
 }

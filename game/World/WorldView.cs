@@ -59,7 +59,6 @@ public partial class WorldView : Node2D
     private readonly Dictionary<(SpriteTint Tint, bool Highlighted, bool Selected, int Outline), ShaderMaterial>
         tintMaterials = [];
 
-    private readonly HashSet<int> unpaintedTiles = [];
 
     private readonly Sprite2D walkMarker = new() { Centered = false, Visible = false };
 
@@ -83,7 +82,7 @@ public partial class WorldView : Node2D
     private bool glideMovement;
     private bool glideRecorded;
     private Shader? glowShader;
-    private GroundPainter? groundPainter;
+    private GroundPicture? groundPicture;
     private MapAction hover = MapAction.Nothing;
     private Vector2I mapShift = new(IsometricProjection.BaseMapShiftX, 0);
     private PackedScene nameplateScene = null!;
@@ -99,6 +98,8 @@ public partial class WorldView : Node2D
 
     public IFontSet Fonts { get; set; } = null!;
     public bool HideWalls { get; set; } = true;
+
+    public bool GroundDetail { get; set; } = true;
     public bool ShowNames { get; set; } = true;
     public bool ShowHealthPercent { get; set; } = true;
     public bool ShowHealthBars { get; set; }
@@ -338,7 +339,7 @@ public partial class WorldView : Node2D
 
     public override void _Process(double delta)
     {
-        PaintPutOffGround();
+        CommitGround();
         if (GlideMovement && glideRecorded)
         {
             PlaceGlided();
@@ -439,7 +440,7 @@ public partial class WorldView : Node2D
     public void Refresh()
     {
         using var timing = Timings.Measure("world.refresh");
-        groundPainter?.StartRefresh();
+        groundPicture ??= MakeGroundPicture();
         var selectedIsShown = false;
         charactersShown.Clear();
         var target = State.Player.Target;
@@ -463,6 +464,7 @@ public partial class WorldView : Node2D
         }
 
         ReleaseUnusedNameplates();
+        CommitGround();
         PlaceMarkers(markerTiles);
         if (!selectedIsShown)
         {
@@ -481,8 +483,7 @@ public partial class WorldView : Node2D
         }
 
         Array.Fill(shownShadows, UnshownSprite);
-        groundPainter?.Forget();
-        unpaintedTiles.Clear();
+        groundPicture?.BakeAgain();
         Refresh();
     }
 
@@ -597,23 +598,22 @@ public partial class WorldView : Node2D
         var (column, row) = (tileIndex % WorldMap.Size, tileIndex / WorldMap.Size);
         ref readonly var tile = ref State.Map.Tiles[tileIndex];
         var environmentTint = MapSpriteRules.EnvironmentTint(tile, PlainInfravision);
-        var shownFloor = ShownFloor(tile, column, row);
-        Show(
-            floors,
-            tileIndex,
-            shownFloor,
-            new SpriteLook(
-                tile.Light,
-                environmentTint,
-                IsHighlighted(tileIndex, MapLayer.Floor),
-                areaFloors.Contains(tileIndex)));
+        var floorLook = new SpriteLook(
+            tile.Light,
+            environmentTint,
+            IsHighlighted(tileIndex, MapLayer.Floor),
+            areaFloors.Contains(tileIndex));
+        var floorSprite = MapSpriteRules.FloorSprite(tile, Session.MapFrames.TickCount);
+        Show(floors, tileIndex, floorSprite, floorLook);
+        var (ground, plainGround) = GroundAround(column, row);
+        ShowGround(tileIndex, ground, floorLook);
         var objectSprite = Session.MapFrames.ItemSprite(tileIndex);
         Show(
             scatter,
             tileIndex,
-            objectSprite == 0
-                ? GroundScatter.SpriteFor(shownFloor, tile.X, tile.Y)
-                : TreeShadows.KeyFor(objectSprite, Sprites.GetTexture(objectSprite)),
+            objectSprite != 0 ? TreeShadows.KeyFor(objectSprite, Sprites.GetTexture(objectSprite))
+            : plainGround && GroundDetail ? GroundScatter.SpriteFor(GroundKinds.Of(floorSprite), tile.X, tile.Y)
+            : 0,
             new SpriteLook(tile.Light, environmentTint, false, false));
         Show(
             objects,
@@ -647,55 +647,58 @@ public partial class WorldView : Node2D
         return selected;
     }
 
-    private void PaintPutOffGround()
+    private GroundPicture? MakeGroundPicture()
     {
-        if (groundPainter == null || unpaintedTiles.Count == 0)
+        var picture = new GroundPicture(this, floorLayer, Sprites);
+        floorLayer.MoveChild(picture.Node, TileCount);
+        return picture;
+    }
+
+    private void CommitGround() => groundPicture?.Commit(State.Map.Tiles[0].X, State.Map.Tiles[0].Y);
+
+    // The ground id of a tile for the ground picture, and whether every floor around it is the same natural ground (only
+    // such tiles get tufts).
+    private (byte Ground, bool Plain) GroundAround(int column, int row)
+    {
+        var ground = GroundKinds.IdOf(
+            MapSpriteRules.FloorSprite(
+                State.Map.Tiles[row * WorldMap.Size + column],
+                Session.MapFrames.TickCount));
+        var plain = GroundKinds.IsNatural(ground);
+        for (var stepY = -1; stepY <= 1 && plain; stepY++)
+        {
+            for (var stepX = -1; stepX <= 1 && plain; stepX++)
+            {
+                var (nearColumn, nearRow) = (column + stepX, row + stepY);
+                if (nearColumn is >= 0 and < WorldMap.Size && nearRow is >= 0 and < WorldMap.Size)
+                {
+                    var near = GroundKinds.IdOf(
+                        MapSpriteRules.FloorSprite(
+                            State.Map.Tiles[nearRow * WorldMap.Size + nearColumn],
+                            Session.MapFrames.TickCount));
+                    plain = near == ground || near == GroundKinds.NoFloor;
+                }
+            }
+        }
+
+        return (ground, plain);
+    }
+
+    private void ShowGround(int tileIndex, byte ground, SpriteLook look)
+    {
+        if (groundPicture == null)
         {
             return;
         }
 
-        groundPainter.StartFrame();
-        foreach (var tileIndex in unpaintedTiles.ToArray())
-        {
-            if (!groundPainter.HasBudget)
-            {
-                return;
-            }
-
-            ShowTile(tileIndex);
-        }
-    }
-
-    private int ShownFloor(in MapTile tile, int column, int row)
-    {
-        Span<int> neighbourFloors = stackalloc int[GroundBlend.NeighbourhoodSize];
-        for (var stepY = -1; stepY <= 1; stepY++)
-        {
-            for (var stepX = -1; stepX <= 1; stepX++)
-            {
-                var (neighbourColumn, neighbourRow) = (column + stepX, row + stepY);
-                neighbourFloors[GroundBlend.Cell(stepX, stepY)] =
-                    neighbourColumn is >= 0 and < WorldMap.Size && neighbourRow is >= 0 and < WorldMap.Size
-                        ? MapSpriteRules.FloorSprite(
-                            State.Map.Tiles[neighbourRow * WorldMap.Size + neighbourColumn],
-                            Session.MapFrames.TickCount)
-                        : 0;
-            }
-        }
-
-        groundPainter ??= new GroundPainter(Sprites);
-        var shown = groundPainter.ShownFloor(neighbourFloors[GroundBlend.CentreCell], tile.X, tile.Y, neighbourFloors);
-        var tileIndex = row * WorldMap.Size + column;
-        if (groundPainter.LastWasPutOff)
-        {
-            unpaintedTiles.Add(tileIndex);
-        }
-        else
-        {
-            unpaintedTiles.Remove(tileIndex);
-        }
-
-        return shown;
+        var lookBits = (byte)((int)look.Tint
+            | (look.Highlighted ? GroundPicture.HighlightBit : 0)
+            | (look.Selected ? GroundPicture.SelectedBit : 0));
+        groundPicture.SetTile(
+            tileIndex,
+            GroundDetail ? ground : GroundKinds.NoFloor,
+            SpriteLighting.Brightness(look.Light, WorldGamma),
+            lookBits);
     }
 
     private void ShowShadow(int tileIndex, int characterSprite)
@@ -1138,7 +1141,6 @@ public partial class WorldView : Node2D
             var texture = spriteNumber switch
             {
                 0 => null,
-                <= GroundPainter.FirstPaintedKey => groundPainter?.PaintedTexture(spriteNumber),
                 < 0 => TreeShadows.Texture(spriteNumber),
                 _ => Sprites.GetTexture(spriteNumber),
             };
