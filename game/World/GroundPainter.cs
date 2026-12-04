@@ -39,14 +39,15 @@ public sealed class GroundPainter(SpriteLoader sprites)
     private readonly Dictionary<int, ImageTexture> paintedTextures = [];
     private readonly Dictionary<int, Image?> pieceImages = [];
     private readonly Dictionary<int, byte[]?> piecePixels = [];
-    private long budgetStarted = Stopwatch.GetTimestamp();
+    private TimeSpan budgetSpent;
     private TimeSpan budgetTime = PaintTimePerRefresh;
     private int nextKey = FirstPaintedKey;
     private int paintsLeft = PaintsPerRefresh;
 
     public bool Enabled { get; set; } = true;
 
-    public bool HasBudget => paintsLeft > 0 && Stopwatch.GetElapsedTime(budgetStarted) <= budgetTime;
+    // Only the time spent painting counts: a refresh does much other work around it.
+    public bool HasBudget => paintsLeft > 0 && budgetSpent <= budgetTime;
 
     public bool LastWasPutOff { get; private set; }
 
@@ -100,7 +101,9 @@ public sealed class GroundPainter(SpriteLoader sprites)
 
         key = nextKey--;
         keysByTile[(mapX, mapY, signature)] = key;
+        var paintStarted = Stopwatch.GetTimestamp();
         paintedTextures[key] = Paint(mapX, mapY);
+        budgetSpent += Stopwatch.GetElapsedTime(paintStarted);
         return key;
     }
 
@@ -108,7 +111,7 @@ public sealed class GroundPainter(SpriteLoader sprites)
     {
         paintsLeft = paints;
         budgetTime = time;
-        budgetStarted = Stopwatch.GetTimestamp();
+        budgetSpent = TimeSpan.Zero;
     }
 
     public Texture2D? PaintedTexture(int key) => paintedTextures.GetValueOrDefault(key);
