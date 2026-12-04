@@ -649,7 +649,9 @@ public partial class WorldView : Node2D
 
     private GroundPicture? MakeGroundPicture()
     {
-        var picture = new GroundPicture(this, floorLayer, Sprites);
+        // The bake goes inside the world canvas so Godot draws it before the canvas that shows it. As a sibling it
+        // could be drawn after, and the ground would trail the floor by a frame on every step.
+        var picture = new GroundPicture(worldCanvas, floorLayer, Sprites);
         floorLayer.MoveChild(picture.Node, TileCount);
         return picture;
     }
