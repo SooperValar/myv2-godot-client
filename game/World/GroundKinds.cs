@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace TheLastGate.World;
@@ -14,12 +15,22 @@ public static class GroundKinds
 
     public static readonly IReadOnlyList<GroundKind> All = [Grass, MarshGrass, Path, MarshMud, MurkyWater];
 
-    // Any other floor beside sunken ground: a walkway or jetty standing over the water, drawn as its own floor.
-    public static readonly GroundKind Deck = new("deck", 0, 5, false);
+    // Floors that stand above the ground beside them and are drawn as themselves: paving (raised by a curb), and any
+    // other floor beside sunken ground (a walkway or jetty over the water).
+    public static readonly GroundKind Paved = new("paved", 0, 5, false, Raised: true);
+    public static readonly GroundKind Deck = new("deck", 0, 5, false, Raised: true);
+
+    private static readonly HashSet<int> PavedFloors = BuildPaved();
 
     // The old soft-edge floors whose two grounds both have pieces are drawn as their base ground; the edges are drawn
     // from the neighbouring floors instead. Edge sets with any other ground keep their own sprites.
     private static readonly Dictionary<int, GroundKind> KindsByFloor = Build();
+
+    public static GroundKind? Beside(int floorSprite, GroundKind ground) =>
+        floorSprite == 0 || Of(floorSprite) != null ? null
+        : PavedFloors.Contains(floorSprite) ? Paved
+        : ground.Sunken ? Deck
+        : null;
 
     public static GroundKind? Of(int floorSprite) => KindsByFloor.GetValueOrDefault(floorSprite);
 
@@ -55,6 +66,22 @@ public static class GroundKinds
         Add(kinds, MarshMud, 35750, 35753);
         Add(kinds, MurkyWater, 35800, 35803);
         return kinds;
+    }
+
+    // Cobbled roads, stone and marble floors, stone tiles, flagstones, setts and black cobbles.
+    private static HashSet<int> BuildPaved()
+    {
+        var floors = new HashSet<int> { 1052, 1100, 1158 };
+        foreach (var (first, last) in (ReadOnlySpan<(int, int)>)
+            [(542, 550), (171, 175), (808, 811), (37020, 37023), (37060, 37063)])
+        {
+            for (var floorSprite = first; floorSprite <= last; floorSprite++)
+            {
+                floors.Add(floorSprite);
+            }
+        }
+
+        return floors;
     }
 
     private static void Add(Dictionary<int, GroundKind> kinds, GroundKind kind, int firstFloor, int lastFloor)

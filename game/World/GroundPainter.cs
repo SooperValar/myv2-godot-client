@@ -25,7 +25,11 @@ public sealed class GroundPainter(SpriteLoader sprites)
     private static readonly (byte Red, byte Green, byte Blue)[] BankColours =
         [(124, 100, 68), (98, 78, 54), (80, 63, 44), (64, 50, 36)];
 
-    private static readonly (byte Red, byte Green, byte Blue)[] DeckEdgeColours = [(92, 60, 34), (60, 38, 22)];
+    private static readonly (byte Red, byte Green, byte Blue)[] DeckEdgeColours =
+        [(92, 60, 34), (68, 44, 26), (50, 32, 18)];
+
+    private static readonly (byte Red, byte Green, byte Blue)[] CurbColours =
+        [(176, 172, 164), (104, 100, 94), (78, 74, 70)];
 
     private readonly Dictionary<(int MapX, int MapY, long Neighbourhood), int> keysByTile = [];
     private readonly Dictionary<GroundKind, bool> kindHasArt = [];
@@ -58,10 +62,10 @@ public sealed class GroundPainter(SpriteLoader sprites)
         for (var cell = 0; cell < GroundBlend.NeighbourhoodSize; cell++)
         {
             var neighbour = GroundKinds.Of(neighbourFloors[cell]);
-            neighbourhood[cell] = neighbour != null && HasArt(neighbour) ? neighbour
-                : neighbour == null && neighbourFloors[cell] != 0 && kind.Sunken ? GroundKinds.Deck
-                : null;
-            signature = signature * (GroundKinds.All.Count + 2) + IndexOf(neighbourhood[cell]);
+            neighbourhood[cell] = neighbour != null && HasArt(neighbour)
+                ? neighbour
+                : GroundKinds.Beside(neighbourFloors[cell], kind);
+            signature = signature * (GroundKinds.All.Count + 3) + IndexOf(neighbourhood[cell]);
         }
 
         if (!GroundBlend.NeedsBlend(neighbourhood))
@@ -110,6 +114,11 @@ public sealed class GroundPainter(SpriteLoader sprites)
             return GroundKinds.All.Count + 1;
         }
 
+        if (kind == GroundKinds.Paved)
+        {
+            return GroundKinds.All.Count + 2;
+        }
+
         for (var kindIndex = 0; kindIndex < GroundKinds.All.Count; kindIndex++)
         {
             if (GroundKinds.All[kindIndex] == kind)
@@ -144,9 +153,14 @@ public sealed class GroundPainter(SpriteLoader sprites)
             }
 
             var offset = (pixel.PixelY * SpriteSize + pixel.PixelX) * BytesPerPixel;
-            if (pixel.Shade is GroundShade.BankWall or GroundShade.DeckEdge)
+            if (pixel.Shade is GroundShade.BankWall or GroundShade.DeckEdge or GroundShade.CurbFace)
             {
-                var colours = pixel.Shade == GroundShade.BankWall ? BankColours : DeckEdgeColours;
+                var colours = pixel.Shade switch
+                {
+                    GroundShade.BankWall => BankColours,
+                    GroundShade.DeckEdge => DeckEdgeColours,
+                    _ => CurbColours,
+                };
                 var bank = colours[Math.Min(pixel.Depth, colours.Length - 1)];
                 (pixels[offset], pixels[offset + 1], pixels[offset + 2], pixels[offset + 3]) =
                     (bank.Red, bank.Green, bank.Blue, piece[offset + 3]);

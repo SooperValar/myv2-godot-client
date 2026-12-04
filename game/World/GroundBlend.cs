@@ -11,6 +11,7 @@ public enum GroundShade
     BankWall,
     BankShadow,
     DeckEdge,
+    CurbFace,
 }
 
 public readonly record struct GroundPixel(int PixelX, int PixelY, GroundKind Kind, GroundShade Shade, int Depth = 0);
@@ -34,7 +35,8 @@ public static class GroundBlend
     private const double CornerSharpness = 4;
     private const int BankHeight = 4;
     private const int BankShadowLength = 3;
-    private const int DeckEdgeHeight = 2;
+    private const int RaisedFaceHeight = 3;
+    private const int RaisedShadowLength = 2;
 
     // Within this of its own tile's centre the own tile out-pulls any three neighbours together.
     private const double OwnGroundReach = 0.3;
@@ -94,7 +96,7 @@ public static class GroundBlend
         {
             var kind = kinds.At(pixelX, pixelY, neighbourhood);
             pixels.Add(
-                kind.Sunken && EdgeAbove(pixelX, pixelY, kinds, neighbourhood) is { } edge
+                EdgeAbove(pixelX, pixelY, kind, kinds, neighbourhood) is { } edge
                     ? edge.Shade(pixelX, pixelY, kind)
                     : new GroundPixel(pixelX, pixelY, kind, ShadeAt(pixelX, pixelY, kind, kinds, neighbourhood)));
         }
@@ -102,22 +104,29 @@ public static class GroundBlend
         return pixels;
     }
 
-    // Sunken ground (water) shows what stands above it on its far side, the side up the screen: an earth bank under
-    // land, or the edge of the boards under a deck (a built floor), and below that it lies in shadow for a few pixels.
-    private static Edge? EdgeAbove(int pixelX, int pixelY, PixelKinds kinds, ReadOnlySpan<GroundKind?> neighbourhood)
+    // Ground shows the face of whatever stands above it just up the screen, and lies in its shadow for a few pixels
+    // below that: paving shows its curb, a deck its boards' edge, and sunken ground (water) shows the earth bank under
+    // the land on its far side.
+    private static Edge? EdgeAbove(
+        int pixelX,
+        int pixelY,
+        GroundKind kind,
+        PixelKinds kinds,
+        ReadOnlySpan<GroundKind?> neighbourhood)
     {
-        for (var pixelsUp = 1; pixelsUp <= BankHeight + BankShadowLength; pixelsUp++)
+        var reach = kind.Sunken ? BankHeight + BankShadowLength : RaisedFaceHeight + RaisedShadowLength;
+        for (var pixelsUp = 1; pixelsUp <= reach; pixelsUp++)
         {
-            if (kinds.IsDeck(pixelX, pixelY - pixelsUp, neighbourhood))
+            if (kinds.RaisedAt(pixelX, pixelY - pixelsUp, neighbourhood) is { } raised)
             {
-                return pixelsUp <= DeckEdgeHeight
-                    ? new Edge(GroundShade.DeckEdge, pixelsUp - 1)
-                    : pixelsUp <= DeckEdgeHeight + BankShadowLength
+                return pixelsUp <= RaisedFaceHeight
+                    ? new Edge(raised == GroundKinds.Paved ? GroundShade.CurbFace : GroundShade.DeckEdge, pixelsUp - 1)
+                    : pixelsUp <= RaisedFaceHeight + RaisedShadowLength
                         ? new Edge(GroundShade.BankShadow, 0)
                         : null;
             }
 
-            if (!kinds.At(pixelX, pixelY - pixelsUp, neighbourhood).Sunken)
+            if (kind.Sunken && !kinds.At(pixelX, pixelY - pixelsUp, neighbourhood).Sunken)
             {
                 return pixelsUp <= BankHeight
                     ? new Edge(GroundShade.BankWall, pixelsUp - 1)
@@ -200,7 +209,7 @@ public static class GroundBlend
     }
 
     private static GroundKind KindOf(int cell, GroundKind centre, ReadOnlySpan<GroundKind?> neighbourhood) =>
-        neighbourhood[cell] is { } kind && kind != GroundKinds.Deck ? kind : centre;
+        neighbourhood[cell] is { Raised: false } kind ? kind : centre;
 
     private static int FirstCellOfKind(
         GroundKind kind,
@@ -313,12 +322,12 @@ public static class GroundBlend
             return kind;
         }
 
-        public bool IsDeck(int pixelX, int pixelY, ReadOnlySpan<GroundKind?> neighbourhood)
+        public GroundKind? RaisedAt(int pixelX, int pixelY, ReadOnlySpan<GroundKind?> neighbourhood)
         {
             var (mapU, mapV) = MapPoint(mapX, mapY, pixelX, pixelY);
             var stepX = Math.Clamp((int)Math.Floor(mapU) - mapX, -1, 1);
             var stepY = Math.Clamp((int)Math.Floor(mapV) - mapY, -1, 1);
-            return neighbourhood[Cell(stepX, stepY)] == GroundKinds.Deck;
+            return neighbourhood[Cell(stepX, stepY)] is { Raised: true } raised ? raised : null;
         }
     }
 
