@@ -3,8 +3,8 @@ render_mode unshaded, blend_disabled;
 
 // Draws the natural ground of the whole view into the ground picture, one game pixel per texel, only when the ground
 // in view changes (GroundPicture). Each ground is one 4 x 4-tile pattern in map space, stacked in the atlas. Where
-// grounds meet, each pixel takes the ground whose nearby tiles pull hardest at a slightly wavy point; the lower ground
-// gets a dark lip along the edge, and anything standing above a pixel just up the screen shows its face there: the
+// grounds meet, each pixel takes the ground whose nearby tiles pull hardest at a slightly wavy point; grass is a touch
+// brighter along the edge of a lower ground, and anything standing above a pixel just up the screen shows its face: the
 // earth bank above water, the curb of paving, the boards of a walkway over water. Pixels of tiles that are not natural
 // ground stay clear, so their own floor sprites show.
 
@@ -34,7 +34,6 @@ const int BANK_HEIGHT = 4;
 const int BANK_SHADOW = 3;
 const int RAISED_FACE = 3;
 const int RAISED_SHADOW = 2;
-const float LIP_DARKENING = 0.7;
 const float SHADOW_DARKENING = 0.72;
 const float WALL_SHADE_REACH = 1.25;
 const float WALL_SHADE_DEPTH = 0.45;
@@ -200,15 +199,11 @@ void fragment() {
 		if (!edged) {
 			bool lower_nearby = false;
 			ivec2 steps[4] = ivec2[](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
-			for (int index = 0; index < 4 && !edged; index++) {
+			for (int index = 0; index < 4 && !lower_nearby; index++) {
 				int near = ground_at(pixel + steps[index]);
-				if (is_ground(near) && priority(near) > priority(id)) {
-					edged = true;
-					colour *= LIP_DARKENING;
-				}
-				lower_nearby = lower_nearby || (is_ground(near) && priority(near) < priority(id));
+				lower_nearby = is_ground(near) && priority(near) < priority(id);
 			}
-			if (!edged && lower_nearby && lifts(id)) {
+			if (lower_nearby && lifts(id)) {
 				colour = min(colour * LIFTED_TINT, vec3(1.0));
 			}
 		}
