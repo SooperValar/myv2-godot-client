@@ -1,7 +1,8 @@
 shader_type canvas_item;
 
 // Shows the baked ground picture with each tile's light, as the floor sprites get it: the brightness, then the same
-// tints as sprite_tint.gdshader, then the highlight and the selected-area green.
+// tints as sprite_tint.gdshader, then the highlight and the selected-area green. See-through pixels are the dark at the
+// foot of walls over built floors, shown as they are.
 
 uniform sampler2D tiles : filter_nearest;        // per view tile: r = brightness, g = look bits
 uniform vec2 picture_origin;
@@ -29,25 +30,27 @@ void fragment() {
 	if (color.a == 0.0) {
 		discard;
 	}
-	vec2 pixel = floor(UV / TEXTURE_PIXEL_SIZE);
-	vec4 tile = texelFetch(tiles, tile_of(pixel), 0);
-	int look = int(tile.g * 255.0 + 0.5);
-	color.rgb *= tile.r;
-	if ((look & GREY) != 0) {
-		color.rgb = vec3((color.r + color.g + color.b) / 3.0 * 0.5);
-	}
-	if ((look & INFRARED) != 0) {
-		color.rgb = vec3((color.r + color.g + color.b) / 3.0, 0.0, 0.0);
-	}
-	if ((look & UNDERWATER) != 0) {
-		float average = (color.r + color.g + color.b) / 3.0;
-		color.rgb = clamp(vec3((color.r + average) / 3.0, (color.g + average) / 2.0, color.b + average * 1.2), 0.0, 1.0);
-	}
-	if ((look & HIGHLIGHT) != 0) {
-		color.rgb *= highlight_brightness;
-	}
-	if ((look & SELECTED) != 0) {
-		color.g += 0.5;
+	if (color.a == 1.0) {
+		vec2 pixel = floor(UV / TEXTURE_PIXEL_SIZE);
+		vec4 tile = texelFetch(tiles, tile_of(pixel), 0);
+		int look = int(tile.g * 255.0 + 0.5);
+		color.rgb *= tile.r;
+		if ((look & GREY) != 0) {
+			color.rgb = vec3((color.r + color.g + color.b) / 3.0 * 0.5);
+		}
+		if ((look & INFRARED) != 0) {
+			color.rgb = vec3((color.r + color.g + color.b) / 3.0, 0.0, 0.0);
+		}
+		if ((look & UNDERWATER) != 0) {
+			float average = (color.r + color.g + color.b) / 3.0;
+			color.rgb = clamp(vec3((color.r + average) / 3.0, (color.g + average) / 2.0, color.b + average * 1.2), 0.0, 1.0);
+		}
+		if ((look & HIGHLIGHT) != 0) {
+			color.rgb *= highlight_brightness;
+		}
+		if ((look & SELECTED) != 0) {
+			color.g += 0.5;
+		}
 	}
 	COLOR = color;
 }

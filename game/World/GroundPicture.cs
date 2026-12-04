@@ -18,7 +18,7 @@ public sealed class GroundPicture
     private const string ShowShaderPath = "res://World/ground_show.gdshader";
     private const int BytesPerTile = 4;
     private const int BakedBytesPerTile = 2;
-    private const int GroundTableSize = 32;
+    public const int GroundTableSize = 64;
     private const int LiftsTrait = 1;
     private const int SunkenTrait = 2;
     private const int GroundByte = 2;

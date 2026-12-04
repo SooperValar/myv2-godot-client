@@ -6,9 +6,9 @@ render_mode unshaded, blend_disabled;
 // grounds meet, each pixel takes the ground whose nearby tiles pull hardest at a slightly wavy point; grass is a touch
 // brighter along the edge of a lower ground, and anything standing above a pixel just up the screen shows its face: the
 // earth bank above water, the curb of paving, the boards of a walkway over water. Pixels of tiles that are not natural
-// ground stay clear, so their own floor sprites show.
+// ground stay clear, so their own floor sprites show, but for a see-through dark at the foot of walls.
 
-uniform sampler2D tiles : filter_nearest;        // per view tile: b = ground id (0 none, 1 to ground_count natural, 30 other floor, 31 paving), a = wall standing on it
+uniform sampler2D tiles : filter_nearest;        // per view tile: b = ground id (0 none, 1 to ground_count natural, 254 other floor, 255 paving), a = wall standing on it
 uniform sampler2D atlas : filter_nearest;
 uniform sampler2D warp : filter_nearest;         // map-space shift of the edge, rg, repeating every WARP_PERIOD tiles
 uniform vec2 picture_origin;                     // the picture's top-left in floor-layer pixels
@@ -17,12 +17,12 @@ uniform vec2 tile_origin;                        // floor-layer position of view
 uniform vec2 map_origin;                         // map position of view tile (0, 0)
 uniform int view_size = 54;
 uniform int ground_count;                        // natural grounds are ids 1 to ground_count, in the atlas in that order
-uniform int ground_priority[32];                 // by id: the higher grows over the lower where they meet
-uniform int ground_traits[32];                   // by id: LIFTS, SUNKEN
+uniform int ground_priority[64];                 // by id: the higher grows over the lower where they meet
+uniform int ground_traits[64];                   // by id: LIFTS, SUNKEN
 
 const int NONE = 0;
-const int DECK = 30;
-const int PAVED = 31;
+const int DECK = 254;
+const int PAVED = 255;
 const int LIFTS = 1;
 const int SUNKEN = 2;
 const float TEXELS_PER_TILE = 32.0;
@@ -174,7 +174,8 @@ void fragment() {
 	locate(pixel, tile, position);
 	int centre = ground_at_tile(tile);
 	if (!is_ground(centre)) {
-		COLOR = vec4(0.0);
+		float shade = centre == NONE ? 1.0 : wall_shade(tile, position);
+		COLOR = vec4(0.0, 0.0, 0.0, 1.0 - shade);
 	} else if (plain_tile(tile, centre)) {
 		COLOR = vec4(pattern(centre, position) * wall_shade(tile, position), 1.0);
 	} else {

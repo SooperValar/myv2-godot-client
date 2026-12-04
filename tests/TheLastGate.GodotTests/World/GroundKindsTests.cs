@@ -19,10 +19,13 @@ public class GroundKindsTests
     [TestCase(37061, GroundKinds.PavedFloor)]
     [TestCase(37001, GroundKinds.OtherFloor)]
     [TestCase(35102, 6)]
-    [TestCase(35401, 8)]
-    [TestCase(1006, 11)]
-    [TestCase(1118, 12)]
-    [TestCase(16673, 21)]
+    [TestCase(35401, 11)]
+    [TestCase(35420, 1)]
+    [TestCase(36200, 15)]
+    [TestCase(37150, 16)]
+    [TestCase(1118, 18)]
+    [TestCase(1006, 19)]
+    [TestCase(16673, 29)]
     [TestCase(1008, GroundKinds.OtherFloor)]
     [TestCase(0, GroundKinds.NoFloor)]
     public void IdOf_GivesTheShaderIdOfAFloor(int floorSprite, int id)
@@ -32,8 +35,8 @@ public class GroundKindsTests
 
     [TestCase(1, true)]
     [TestCase(5, true)]
-    [TestCase(21, true)]
-    [TestCase(22, false)]
+    [TestCase(29, true)]
+    [TestCase(30, false)]
     [TestCase(GroundKinds.NoFloor, false)]
     [TestCase(GroundKinds.OtherFloor, false)]
     [TestCase(GroundKinds.PavedFloor, false)]
@@ -45,7 +48,7 @@ public class GroundKindsTests
     [TestCase]
     public void All_FitsTheShadersTablesBelowTheBuiltFloors()
     {
-        AssertThat(GroundKinds.All.Count).IsLess(GroundKinds.OtherFloor);
+        AssertThat(GroundKinds.All.Count).IsLess(GroundPicture.GroundTableSize);
         AssertThat(GroundKinds.All.Select(kind => kind.Priority).Distinct().Count()).IsEqual(GroundKinds.All.Count);
     }
 
