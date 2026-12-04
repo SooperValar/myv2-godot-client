@@ -606,8 +606,15 @@ public partial class WorldView : Node2D
         var floorSprite = MapSpriteRules.FloorSprite(tile, Session.MapFrames.TickCount);
         Show(floors, tileIndex, floorSprite, floorLook);
         var (ground, plainGround) = GroundAround(column, row);
-        ShowGround(tileIndex, ground, floorLook);
         var objectSprite = Session.MapFrames.ItemSprite(tileIndex);
+        ShowGround(
+            tileIndex,
+            ground,
+            floorLook,
+            WallShade.Casts(
+                (MapFlags)tile.Flags,
+                objectSprite,
+                objectSprite == 0 ? 0 : Sprites.GetTexture(objectSprite)?.GetHeight() ?? 0));
         Show(
             scatter,
             tileIndex,
@@ -686,7 +693,7 @@ public partial class WorldView : Node2D
         return (ground, plain);
     }
 
-    private void ShowGround(int tileIndex, byte ground, SpriteLook look)
+    private void ShowGround(int tileIndex, byte ground, SpriteLook look, bool wallShade)
     {
         if (groundPicture == null)
         {
@@ -700,7 +707,8 @@ public partial class WorldView : Node2D
             tileIndex,
             GroundDetail ? ground : GroundKinds.NoFloor,
             SpriteLighting.Brightness(look.Light, WorldGamma),
-            lookBits);
+            lookBits,
+            GroundDetail && wallShade);
     }
 
     private void ShowShadow(int tileIndex, int characterSprite)

@@ -8,7 +8,7 @@ render_mode unshaded, blend_disabled;
 // earth bank above water, the curb of paving, the boards of a walkway over water. Pixels of tiles that are not natural
 // ground stay clear, so their own floor sprites show.
 
-uniform sampler2D tiles : filter_nearest;        // per view tile: b = ground id (0 none, 1-5 grounds, 6 other floor, 7 paving)
+uniform sampler2D tiles : filter_nearest;        // per view tile: b = ground id (0 none, 1-5 grounds, 6 other floor, 7 paving), a = wall standing on it
 uniform sampler2D atlas : filter_nearest;
 uniform sampler2D warp : filter_nearest;         // map-space shift of the edge, rg, repeating every WARP_PERIOD tiles
 uniform vec2 picture_origin;                     // the picture's top-left in floor-layer pixels
@@ -32,6 +32,8 @@ const int RAISED_FACE = 3;
 const int RAISED_SHADOW = 2;
 const float LIP_DARKENING = 0.7;
 const float SHADOW_DARKENING = 0.72;
+const float WALL_SHADE_REACH = 1.25;
+const float WALL_SHADE_DEPTH = 0.45;
 const vec3 LIFTED_TINT = vec3(1.12, 1.15, 1.05);
 const vec3 BANK[4] = vec3[](vec3(124.0, 100.0, 68.0), vec3(98.0, 78.0, 54.0), vec3(80.0, 63.0, 44.0), vec3(64.0, 50.0, 36.0));
 const vec3 CURB[3] = vec3[](vec3(176.0, 172.0, 164.0), vec3(104.0, 100.0, 94.0), vec3(78.0, 74.0, 70.0));
@@ -101,6 +103,26 @@ int ground_at(ivec2 pixel) {
 	return strongest;
 }
 
+// Ground at the foot of a wall is darker, more so the closer it is. Each wall tile adds a soft round blob, so a wall
+// running across the screen (a staircase of tiles in map space) still casts an even band.
+float wall_shade(ivec2 tile, vec2 position) {
+	float covered = 0.0;
+	for (int step_y = -1; step_y <= 1; step_y++) {
+		for (int step_x = -1; step_x <= 1; step_x++) {
+			ivec2 near = tile + ivec2(step_x, step_y);
+			if (near.x < 0 || near.y < 0 || near.x >= view_size || near.y >= view_size) {
+				continue;
+			}
+			if (texelFetch(tiles, near, 0).a > 0.5) {
+				vec2 offset = position - (vec2(near) + 0.5);
+				float closeness = max(0.0, 1.0 - dot(offset, offset) / (WALL_SHADE_REACH * WALL_SHADE_REACH));
+				covered += closeness * closeness;
+			}
+		}
+	}
+	return 1.0 - WALL_SHADE_DEPTH * smoothstep(0.0, 1.0, min(covered, 1.0));
+}
+
 int raised_at(ivec2 pixel) {
 	ivec2 tile; vec2 position;
 	locate(pixel, tile, position);
@@ -131,7 +153,7 @@ void fragment() {
 	if (!is_ground(centre)) {
 		COLOR = vec4(0.0);
 	} else if (plain_tile(tile, centre)) {
-		COLOR = vec4(pattern(centre, position), 1.0);
+		COLOR = vec4(pattern(centre, position) * wall_shade(tile, position), 1.0);
 	} else {
 		int id = ground_at(pixel);
 		vec3 colour = pattern(id, position);
@@ -166,6 +188,6 @@ void fragment() {
 				colour = min(colour * LIFTED_TINT, vec3(1.0));
 			}
 		}
-		COLOR = vec4(colour, 1.0);
+		COLOR = vec4(colour * wall_shade(tile, position), 1.0);
 	}
 }

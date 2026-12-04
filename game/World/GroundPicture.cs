@@ -17,10 +17,13 @@ public sealed class GroundPicture
     private const string BakeShaderPath = "res://World/ground_bake.gdshader";
     private const string ShowShaderPath = "res://World/ground_show.gdshader";
     private const int BytesPerTile = 4;
+    private const int BakedBytesPerTile = 2;
+    private const int GroundByte = 2;
+    private const int WallByte = 3;
     private const int HalfTile = IsometricProjection.TileSize / 2;
     private readonly ShaderMaterial bakeMaterial;
     private readonly SubViewport bakeViewport;
-    private readonly byte[] bakedGrounds = new byte[WorldMap.Size * WorldMap.Size];
+    private readonly byte[] bakedGrounds = new byte[WorldMap.Size * WorldMap.Size * BakedBytesPerTile];
     private readonly Sprite2D picture;
 
     private readonly byte[] tileBytes = new byte[WorldMap.Size * WorldMap.Size * BytesPerTile];
@@ -91,11 +94,15 @@ public sealed class GroundPicture
 
     public Node2D Node => picture;
 
-    public void SetTile(int tileIndex, byte ground, float brightness, byte look)
+    public void SetTile(int tileIndex, byte ground, float brightness, byte look, bool wallShade)
     {
         var offset = tileIndex * BytesPerTile;
         var light = (byte)Math.Clamp(Mathf.RoundToInt(brightness * byte.MaxValue), 0, byte.MaxValue);
-        if (tileBytes[offset] == light && tileBytes[offset + 1] == look && tileBytes[offset + 2] == ground)
+        var wall = wallShade ? byte.MaxValue : byte.MinValue;
+        if (tileBytes[offset] == light
+            && tileBytes[offset + 1] == look
+            && tileBytes[offset + 2] == ground
+            && tileBytes[offset + 3] == wall)
         {
             return;
         }
@@ -103,6 +110,7 @@ public sealed class GroundPicture
         tileBytes[offset] = light;
         tileBytes[offset + 1] = look;
         tileBytes[offset + 2] = ground;
+        tileBytes[offset + 3] = wall;
         tilesChanged = true;
     }
 
@@ -118,9 +126,11 @@ public sealed class GroundPicture
         tileImage.SetData(WorldMap.Size, WorldMap.Size, false, Image.Format.Rgba8, tileBytes);
         tileTexture.Update(tileImage);
         var groundsChanged = bakeWanted || bakedMapOrigin != (mapOriginX, mapOriginY);
-        for (var tileIndex = 0; tileIndex < bakedGrounds.Length && !groundsChanged; tileIndex++)
+        for (var tileIndex = 0; tileIndex < WorldMap.Size * WorldMap.Size && !groundsChanged; tileIndex++)
         {
-            groundsChanged = bakedGrounds[tileIndex] != tileBytes[tileIndex * BytesPerTile + 2];
+            groundsChanged = bakedGrounds[tileIndex * BakedBytesPerTile]
+                != tileBytes[tileIndex * BytesPerTile + GroundByte]
+                || bakedGrounds[tileIndex * BakedBytesPerTile + 1] != tileBytes[tileIndex * BytesPerTile + WallByte];
         }
 
         if (!groundsChanged)
@@ -128,9 +138,10 @@ public sealed class GroundPicture
             return;
         }
 
-        for (var tileIndex = 0; tileIndex < bakedGrounds.Length; tileIndex++)
+        for (var tileIndex = 0; tileIndex < WorldMap.Size * WorldMap.Size; tileIndex++)
         {
-            bakedGrounds[tileIndex] = tileBytes[tileIndex * BytesPerTile + 2];
+            bakedGrounds[tileIndex * BakedBytesPerTile] = tileBytes[tileIndex * BytesPerTile + GroundByte];
+            bakedGrounds[tileIndex * BakedBytesPerTile + 1] = tileBytes[tileIndex * BytesPerTile + WallByte];
         }
 
         bakedMapOrigin = (mapOriginX, mapOriginY);
