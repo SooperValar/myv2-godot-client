@@ -10,6 +10,7 @@ public enum GroundShade
     Lifted,
     BankWall,
     BankShadow,
+    DeckEdge,
 }
 
 public readonly record struct GroundPixel(int PixelX, int PixelY, GroundKind Kind, GroundShade Shade, int Depth = 0);
@@ -24,7 +25,6 @@ public static class GroundBlend
     private const int DiamondFirstRow = 17;
     private const double HalfTileWidth = 16;
     private const double HalfTileHeight = 8;
-    private const double LipReach = 0.07;
     private const int LargePeriod = 16;
     private const int SmallPeriod = 8;
     private const double LargeWarp = 0.08;
@@ -34,6 +34,10 @@ public static class GroundBlend
     private const double CornerSharpness = 4;
     private const int BankHeight = 4;
     private const int BankShadowLength = 3;
+    private const int DeckEdgeHeight = 2;
+
+    // Within this of its own tile's centre the own tile out-pulls any three neighbours together.
+    private const double OwnGroundReach = 0.3;
     private const double TileStepPerScreenPixel = 1.0 / 16;
     private const int WarpTableSide = LargePeriod * WarpStepsPerTile;
 
@@ -55,8 +59,7 @@ public static class GroundBlend
     private static readonly WaveSet WarpLargeV = new(LargeWaves, LargePeriod, 95);
     private static readonly Lazy<(float[] U, float[] V)> WarpTable = new(BuildWarpTable);
 
-    private static readonly (double Across, double Down)[] LipProbes =
-        [(LipReach, 0), (-LipReach, 0), (0, LipReach), (0, -LipReach)];
+    private static readonly (int StepX, int StepY)[] LipSteps = [(1, 0), (-1, 0), (0, 1), (0, -1)];
 
     private static readonly (int PixelX, int PixelY, double Across, double Down)[] DiamondPixels = Diamond();
 
@@ -85,50 +88,40 @@ public static class GroundBlend
     {
         var centre = neighbourhood[CentreCell]
             ?? throw new ArgumentException("The centre tile has no ground.", nameof(neighbourhood));
+        var kinds = new PixelKinds(mapX, mapY, centre);
         var pixels = new List<GroundPixel>(DiamondPixels.Length);
-        foreach (var (pixelX, pixelY, across, down) in DiamondPixels)
+        foreach (var (pixelX, pixelY, _, _) in DiamondPixels)
         {
-            var mapU = mapX + 0.5 + (across + down) / 2;
-            var mapV = mapY + 0.5 + (across - down) / 2;
-            var kind = GroundAt(mapX, mapY, mapU, mapV, centre, neighbourhood);
-            if (kind.Sunken && BankAbove(mapX, mapY, mapU, mapV, centre, neighbourhood) is { } bank)
-            {
-                pixels.Add(
-                    bank.Below <= BankHeight
-                        ? new GroundPixel(pixelX, pixelY, kind, GroundShade.BankWall, bank.Below - 1)
-                        : new GroundPixel(pixelX, pixelY, kind, GroundShade.BankShadow));
-                continue;
-            }
-
+            var kind = kinds.At(pixelX, pixelY, neighbourhood);
             pixels.Add(
-                new GroundPixel(pixelX, pixelY, kind, ShadeAt(mapX, mapY, mapU, mapV, kind, centre, neighbourhood)));
+                kind.Sunken && EdgeAbove(pixelX, pixelY, kinds, neighbourhood) is { } edge
+                    ? edge.Shade(pixelX, pixelY, kind)
+                    : new GroundPixel(pixelX, pixelY, kind, ShadeAt(pixelX, pixelY, kind, kinds, neighbourhood)));
         }
 
         return pixels;
     }
 
-    // Sunken ground (water) shows the bank's earth face on its far side, the side up the screen: the land's edge is
-    // the top of the wall, and below the wall the water lies in its shadow for a few pixels.
-    private static (int Below, bool Unused)? BankAbove(
-        int mapX,
-        int mapY,
-        double mapU,
-        double mapV,
-        GroundKind centre,
-        ReadOnlySpan<GroundKind?> neighbourhood)
+    // Sunken ground (water) shows what stands above it on its far side, the side up the screen: an earth bank under
+    // land, or the edge of the boards under a deck (a built floor), and below that it lies in shadow for a few pixels.
+    private static Edge? EdgeAbove(int pixelX, int pixelY, PixelKinds kinds, ReadOnlySpan<GroundKind?> neighbourhood)
     {
         for (var pixelsUp = 1; pixelsUp <= BankHeight + BankShadowLength; pixelsUp++)
         {
-            var above = GroundAt(
-                mapX,
-                mapY,
-                mapU - pixelsUp * TileStepPerScreenPixel,
-                mapV + pixelsUp * TileStepPerScreenPixel,
-                centre,
-                neighbourhood);
-            if (!above.Sunken)
+            if (kinds.IsDeck(pixelX, pixelY - pixelsUp, neighbourhood))
             {
-                return (pixelsUp, false);
+                return pixelsUp <= DeckEdgeHeight
+                    ? new Edge(GroundShade.DeckEdge, pixelsUp - 1)
+                    : pixelsUp <= DeckEdgeHeight + BankShadowLength
+                        ? new Edge(GroundShade.BankShadow, 0)
+                        : null;
+            }
+
+            if (!kinds.At(pixelX, pixelY - pixelsUp, neighbourhood).Sunken)
+            {
+                return pixelsUp <= BankHeight
+                    ? new Edge(GroundShade.BankWall, pixelsUp - 1)
+                    : new Edge(GroundShade.BankShadow, 0);
             }
         }
 
@@ -136,18 +129,16 @@ public static class GroundBlend
     }
 
     private static GroundShade ShadeAt(
-        int mapX,
-        int mapY,
-        double mapU,
-        double mapV,
+        int pixelX,
+        int pixelY,
         GroundKind kind,
-        GroundKind centre,
+        PixelKinds kinds,
         ReadOnlySpan<GroundKind?> neighbourhood)
     {
         var lowerNearby = false;
-        foreach (var (across, down) in LipProbes)
+        foreach (var (stepX, stepY) in LipSteps)
         {
-            var nearby = GroundAt(mapX, mapY, mapU + across, mapV + down, centre, neighbourhood);
+            var nearby = kinds.At(pixelX + stepX, pixelY + stepY, neighbourhood);
             if (nearby.EdgePriority > kind.EdgePriority)
             {
                 return GroundShade.Lip;
@@ -159,9 +150,16 @@ public static class GroundBlend
         return lowerNearby && kind.LiftsItsEdge ? GroundShade.Lifted : GroundShade.Plain;
     }
 
+    private static (double U, double V) MapPoint(int mapX, int mapY, int pixelX, int pixelY)
+    {
+        var across = (pixelX + 0.5 - HalfTileWidth) / HalfTileWidth;
+        var down = (pixelY - DiamondCentreRow) / HalfTileHeight;
+        return (mapX + 0.5 + (across + down) / 2, mapY + 0.5 + (across - down) / 2);
+    }
+
     // Each nearby tile pulls on a pixel by how close its centre is, and the ground pulling hardest wins: borders between
     // straight runs of tiles stay straight, and the steps of a diagonal border only soften a little (distance is measured
-    // squarer than a circle, so corners stay fairly sharp).
+    // squarer than a circle, so corners stay fairly sharp). A deck never pulls: its own floor is drawn over the edge.
     private static GroundKind GroundAt(
         int mapX,
         int mapY,
@@ -171,43 +169,59 @@ public static class GroundBlend
         ReadOnlySpan<GroundKind?> neighbourhood)
     {
         var (warpedU, warpedV) = Warp(mapU, mapV);
-        Span<double> pulls = stackalloc double[NeighbourhoodSize];
+        if (Math.Abs(warpedU - (mapX + 0.5)) <= OwnGroundReach && Math.Abs(warpedV - (mapY + 0.5)) <= OwnGroundReach)
+        {
+            return centre;
+        }
+
+        Span<double> pullOfKind = stackalloc double[NeighbourhoodSize];
+        var strongest = CentreCell;
         for (var stepY = -1; stepY <= 1; stepY++)
         {
             for (var stepX = -1; stepX <= 1; stepX++)
             {
-                var acrossU = Math.Abs(warpedU - (mapX + stepX + 0.5));
-                var acrossV = Math.Abs(warpedV - (mapY + stepY + 0.5));
-                var distance = Math.Pow(
-                    Math.Pow(acrossU, CornerSharpness) + Math.Pow(acrossV, CornerSharpness),
-                    1.0 / CornerSharpness);
-                var reach = Math.Max(0, 1 - distance * distance / (PullRadius * PullRadius));
-                pulls[Cell(stepX, stepY)] = reach * reach;
-            }
-        }
-
-        var strongest = centre;
-        var strongestPull = -1.0;
-        for (var cell = 0; cell < NeighbourhoodSize; cell++)
-        {
-            var kind = neighbourhood[cell] ?? centre;
-            double pull = 0;
-            for (var other = 0; other < NeighbourhoodSize; other++)
-            {
-                if ((neighbourhood[other] ?? centre) == kind)
+                var cell = Cell(stepX, stepY);
+                var acrossU = warpedU - (mapX + stepX + 0.5);
+                var acrossV = warpedV - (mapY + stepY + 0.5);
+                var (squareU, squareV) = (acrossU * acrossU, acrossV * acrossV);
+                var reach = Math.Max(
+                    0,
+                    1 - Math.Sqrt(squareU * squareU + squareV * squareV) / (PullRadius * PullRadius));
+                var owner = FirstCellOfKind(KindOf(cell, centre, neighbourhood), cell, centre, neighbourhood);
+                pullOfKind[owner] += reach * reach;
+                if (pullOfKind[owner] > pullOfKind[strongest])
                 {
-                    pull += pulls[other];
+                    strongest = owner;
                 }
             }
+        }
 
-            if (pull > strongestPull)
+        return KindOf(strongest, centre, neighbourhood);
+    }
+
+    private static GroundKind KindOf(int cell, GroundKind centre, ReadOnlySpan<GroundKind?> neighbourhood) =>
+        neighbourhood[cell] is { } kind && kind != GroundKinds.Deck ? kind : centre;
+
+    private static int FirstCellOfKind(
+        GroundKind kind,
+        int cell,
+        GroundKind centre,
+        ReadOnlySpan<GroundKind?> neighbourhood)
+    {
+        if (kind == centre)
+        {
+            return CentreCell;
+        }
+
+        for (var earlier = 0; earlier < cell; earlier++)
+        {
+            if (KindOf(earlier, centre, neighbourhood) == kind)
             {
-                strongest = kind;
-                strongestPull = pull;
+                return earlier;
             }
         }
 
-        return strongest;
+        return cell;
     }
 
     // The edge shape repeats every LargePeriod tiles, so it is worked out once into a table instead of for every pixel.
@@ -267,6 +281,45 @@ public static class GroundBlend
         }
 
         return [.. pixels];
+    }
+
+    private readonly record struct Edge(GroundShade Kind, int Depth)
+    {
+        public GroundPixel Shade(int pixelX, int pixelY, GroundKind ground) => new(pixelX, pixelY, ground, Kind, Depth);
+    }
+
+    // The ground of every pixel of a tile, and of the pixels just around its diamond, worked out once: the lip and the
+    // bank look at the pixels beside and above.
+    private sealed class PixelKinds(int mapX, int mapY, GroundKind centre)
+    {
+        private const int Margin = BankHeight + BankShadowLength + 1;
+        private const int Width = SpriteSize + 2 * Margin;
+        private readonly GroundKind centre = centre;
+        private readonly GroundKind?[] kinds = new GroundKind?[Width * Width];
+        private readonly int mapX = mapX;
+        private readonly int mapY = mapY;
+
+        public GroundKind At(int pixelX, int pixelY, ReadOnlySpan<GroundKind?> neighbourhood)
+        {
+            var index = (pixelY + Margin) * Width + pixelX + Margin;
+            if (kinds[index] is { } known)
+            {
+                return known;
+            }
+
+            var (mapU, mapV) = MapPoint(mapX, mapY, pixelX, pixelY);
+            var kind = GroundAt(mapX, mapY, mapU, mapV, centre, neighbourhood);
+            kinds[index] = kind;
+            return kind;
+        }
+
+        public bool IsDeck(int pixelX, int pixelY, ReadOnlySpan<GroundKind?> neighbourhood)
+        {
+            var (mapU, mapV) = MapPoint(mapX, mapY, pixelX, pixelY);
+            var stepX = Math.Clamp((int)Math.Floor(mapU) - mapX, -1, 1);
+            var stepY = Math.Clamp((int)Math.Floor(mapV) - mapY, -1, 1);
+            return neighbourhood[Cell(stepX, stepY)] == GroundKinds.Deck;
+        }
     }
 
     private readonly record struct Wave(int AlongU, int AlongV, double Amplitude);

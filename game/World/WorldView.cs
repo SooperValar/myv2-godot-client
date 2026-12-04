@@ -436,6 +436,7 @@ public partial class WorldView : Node2D
     public void Refresh()
     {
         using var timing = Timings.Measure("world.refresh");
+        groundPainter?.StartRefresh();
         var selectedIsShown = false;
         charactersShown.Clear();
         var target = State.Player.Target;

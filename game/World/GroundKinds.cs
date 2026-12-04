@@ -14,6 +14,9 @@ public static class GroundKinds
 
     public static readonly IReadOnlyList<GroundKind> All = [Grass, MarshGrass, Path, MarshMud, MurkyWater];
 
+    // Any other floor beside sunken ground: a walkway or jetty standing over the water, drawn as its own floor.
+    public static readonly GroundKind Deck = new("deck", 0, 5, false);
+
     // The old soft-edge floors whose two grounds both have pieces are drawn as their base ground; the edges are drawn
     // from the neighbouring floors instead. Edge sets with any other ground keep their own sprites.
     private static readonly Dictionary<int, GroundKind> KindsByFloor = Build();

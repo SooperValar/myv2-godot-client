@@ -15,12 +15,15 @@ public sealed class GroundPainter(SpriteLoader sprites)
     private const int SpriteSize = 32;
     private const int BytesPerPixel = 4;
     private const int MostPaintedTiles = 6000;
+    private const int PaintsPerRefresh = 6;
     private const float LipDarkening = 0.7f;
     private const float BankShadowDarkening = 0.72f;
     private static readonly Color LiftedTint = new(1.12f, 1.15f, 1.05f);
 
     private static readonly (byte Red, byte Green, byte Blue)[] BankColours =
         [(124, 100, 68), (98, 78, 54), (80, 63, 44), (64, 50, 36)];
+
+    private static readonly (byte Red, byte Green, byte Blue)[] DeckEdgeColours = [(92, 60, 34), (60, 38, 22)];
 
     private readonly Dictionary<(int MapX, int MapY, long Neighbourhood), int> keysByTile = [];
     private readonly Dictionary<GroundKind, bool> kindHasArt = [];
@@ -29,8 +32,13 @@ public sealed class GroundPainter(SpriteLoader sprites)
     private readonly Dictionary<int, Image?> pieceImages = [];
     private readonly Dictionary<int, byte[]?> piecePixels = [];
     private int nextKey = FirstPaintedKey;
+    private int paintsLeft = PaintsPerRefresh;
 
     public bool Enabled { get; set; } = true;
+
+    // Painting is spread over refreshes, so walking into new ground never stalls a frame: a tile over the budget shows
+    // its plain ground until a later refresh paints it.
+    public void StartRefresh() => paintsLeft = PaintsPerRefresh;
 
     public int ShownFloor(int floorSprite, int mapX, int mapY, ReadOnlySpan<int> neighbourFloors)
     {
@@ -43,8 +51,10 @@ public sealed class GroundPainter(SpriteLoader sprites)
         for (var cell = 0; cell < GroundBlend.NeighbourhoodSize; cell++)
         {
             var neighbour = GroundKinds.Of(neighbourFloors[cell]);
-            neighbourhood[cell] = neighbour != null && HasArt(neighbour) ? neighbour : null;
-            signature = signature * (GroundKinds.All.Count + 1) + IndexOf(neighbourhood[cell]);
+            neighbourhood[cell] = neighbour != null && HasArt(neighbour) ? neighbour
+                : neighbour == null && neighbourFloors[cell] != 0 && kind.Sunken ? GroundKinds.Deck
+                : null;
+            signature = signature * (GroundKinds.All.Count + 2) + IndexOf(neighbourhood[cell]);
         }
 
         if (!GroundBlend.NeedsBlend(neighbourhood))
@@ -57,6 +67,12 @@ public sealed class GroundPainter(SpriteLoader sprites)
             return key;
         }
 
+        if (paintsLeft <= 0)
+        {
+            return GroundKinds.PieceFor(kind, mapX, mapY);
+        }
+
+        paintsLeft--;
         if (paintedTextures.Count >= MostPaintedTiles)
         {
             keysByTile.Clear();
@@ -82,6 +98,11 @@ public sealed class GroundPainter(SpriteLoader sprites)
 
     private static int IndexOf(GroundKind? kind)
     {
+        if (kind == GroundKinds.Deck)
+        {
+            return GroundKinds.All.Count + 1;
+        }
+
         for (var kindIndex = 0; kindIndex < GroundKinds.All.Count; kindIndex++)
         {
             if (GroundKinds.All[kindIndex] == kind)
@@ -115,9 +136,10 @@ public sealed class GroundPainter(SpriteLoader sprites)
             }
 
             var offset = (pixel.PixelY * SpriteSize + pixel.PixelX) * BytesPerPixel;
-            if (pixel.Shade == GroundShade.BankWall)
+            if (pixel.Shade is GroundShade.BankWall or GroundShade.DeckEdge)
             {
-                var bank = BankColours[Math.Min(pixel.Depth, BankColours.Length - 1)];
+                var colours = pixel.Shade == GroundShade.BankWall ? BankColours : DeckEdgeColours;
+                var bank = colours[Math.Min(pixel.Depth, colours.Length - 1)];
                 (pixels[offset], pixels[offset + 1], pixels[offset + 2], pixels[offset + 3]) =
                     (bank.Red, bank.Green, bank.Blue, piece[offset + 3]);
                 continue;
