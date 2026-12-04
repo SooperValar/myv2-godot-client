@@ -23,7 +23,8 @@ public class GeneralOptionsTests
                 (GeneralOption.PickTileDrawnUnderMouse, OptionSection.Networking),
                 (GeneralOption.EscapeClosesWindowsFirst, OptionSection.Miscellaneous),
                 (GeneralOption.GiveMore, OptionSection.Miscellaneous),
-                (GeneralOption.UseQueue, OptionSection.Miscellaneous));
+                (GeneralOption.UseQueue, OptionSection.Miscellaneous),
+                (GeneralOption.DetailedGround, OptionSection.Miscellaneous));
     }
 
     [TestCase(GeneralOption.EscapeClosesWindowsFirst, "Escape closes windows before canceling movement.", true)]
@@ -50,6 +51,10 @@ public class GeneralOptionsTests
         "Always show tooltips on hover. When off, hold the Item Tooltip hotkey to show them.",
         true)]
     [TestCase(GeneralOption.GameClock, "Show the game time and moon beside the minimap.", true)]
+    [TestCase(
+        GeneralOption.DetailedGround,
+        "Detailed ground: blended edges, banks and grass tufts. Turn off if the game runs slowly.",
+        true)]
     public void Rows_UseTheCurrentClientsWordsAndDefaults(GeneralOption option, string label, bool isOn)
     {
         var row = GeneralOptions.Rows.Single(row => row.Option == option);

@@ -200,6 +200,7 @@ public partial class GameScreen : Control
         if (worldView != null)
         {
             worldView.GlideMovement = settings.GlideMovement;
+            worldView.GroundDetail = settings.DetailedGround;
             worldView.PickTileDrawnUnderMouse = settings.PickTileDrawnUnderMouse;
             worldView.WorldGamma = settings.WorldGamma;
             worldView.PlainInfravision = settings.AccessibilityOn.Contains(AccessibilityOption.PlainInfravision);
@@ -283,6 +284,7 @@ public partial class GameScreen : Control
             PlayClick = soundEffects.PlayClick,
             PickTileDrawnUnderMouse = clientSettings.PickTileDrawnUnderMouse,
             GlideMovement = clientSettings.GlideMovement,
+            GroundDetail = clientSettings.DetailedGround,
             WorldGamma = clientSettings.WorldGamma,
             PlainInfravision = clientSettings.AccessibilityOn.Contains(AccessibilityOption.PlainInfravision),
             ShowShadows = clientSettings.Shadows,

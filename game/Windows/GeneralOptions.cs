@@ -17,6 +17,7 @@ public enum GeneralOption
     GlideMovement,
     PickTileDrawnUnderMouse,
     GameClock,
+    DetailedGround,
 }
 
 public enum OptionSection
@@ -97,6 +98,11 @@ public static class GeneralOptions
             GeneralOption.UseQueue,
             "Queued Actions: holding Ctrl+Shift when using or taking an item queues it. Limit 5.",
             false,
+            OptionSection.Miscellaneous),
+        new(
+            GeneralOption.DetailedGround,
+            "Detailed ground: blended edges, banks and grass tufts. Turn off if the game runs slowly.",
+            true,
             OptionSection.Miscellaneous),
     ];
 
