@@ -18,7 +18,12 @@ public class GroundKindsTests
     [TestCase(546, GroundKinds.PavedFloor)]
     [TestCase(37061, GroundKinds.PavedFloor)]
     [TestCase(37001, GroundKinds.OtherFloor)]
-    [TestCase(1118, GroundKinds.OtherFloor)]
+    [TestCase(35102, 6)]
+    [TestCase(35401, 8)]
+    [TestCase(1006, 11)]
+    [TestCase(1118, 12)]
+    [TestCase(16673, 21)]
+    [TestCase(1008, GroundKinds.OtherFloor)]
     [TestCase(0, GroundKinds.NoFloor)]
     public void IdOf_GivesTheShaderIdOfAFloor(int floorSprite, int id)
     {
@@ -27,12 +32,21 @@ public class GroundKindsTests
 
     [TestCase(1, true)]
     [TestCase(5, true)]
+    [TestCase(21, true)]
+    [TestCase(22, false)]
     [TestCase(GroundKinds.NoFloor, false)]
     [TestCase(GroundKinds.OtherFloor, false)]
     [TestCase(GroundKinds.PavedFloor, false)]
     public void IsNatural_OnlyForTheGroundsTheShaderDraws(int id, bool natural)
     {
         AssertThat(GroundKinds.IsNatural((byte)id)).IsEqual(natural);
+    }
+
+    [TestCase]
+    public void All_FitsTheShadersTablesBelowTheBuiltFloors()
+    {
+        AssertThat(GroundKinds.All.Count).IsLess(GroundKinds.OtherFloor);
+        AssertThat(GroundKinds.All.Select(kind => kind.Priority).Distinct().Count()).IsEqual(GroundKinds.All.Count);
     }
 
     [TestCase]

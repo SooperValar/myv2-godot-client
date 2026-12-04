@@ -18,6 +18,9 @@ public sealed class GroundPicture
     private const string ShowShaderPath = "res://World/ground_show.gdshader";
     private const int BytesPerTile = 4;
     private const int BakedBytesPerTile = 2;
+    private const int GroundTableSize = 32;
+    private const int LiftsTrait = 1;
+    private const int SunkenTrait = 2;
     private const int GroundByte = 2;
     private const int WallByte = 3;
     private const int HalfTile = IsometricProjection.TileSize / 2;
@@ -58,6 +61,11 @@ public sealed class GroundPicture
         }
 
         bakeMaterial.SetShaderParameter("warp", WarpTexture());
+        bakeMaterial.SetShaderParameter("ground_priority", GroundTable(kind => kind.Priority));
+        bakeMaterial.SetShaderParameter(
+            "ground_traits",
+            GroundTable(kind => (kind.Lifts ? LiftsTrait : 0) | (kind.Sunken ? SunkenTrait : 0)));
+        bakeMaterial.SetShaderParameter("ground_count", GroundKinds.All.Count);
         bakeMaterial.SetShaderParameter("picture_origin", origin);
         bakeMaterial.SetShaderParameter("picture_size", (Vector2)size);
         bakeMaterial.SetShaderParameter("tile_origin", new Vector2(tileOriginX, tileOriginY));
@@ -154,6 +162,17 @@ public sealed class GroundPicture
     {
         bakeWanted = true;
         tilesChanged = true;
+    }
+
+    private static int[] GroundTable(Func<GroundKind, int> valueOf)
+    {
+        var table = new int[GroundTableSize];
+        for (var index = 0; index < GroundKinds.All.Count; index++)
+        {
+            table[index + 1] = valueOf(GroundKinds.All[index]);
+        }
+
+        return table;
     }
 
     private static ImageTexture WarpTexture()

@@ -8,16 +8,37 @@ namespace TheLastGate.World;
 public static class GroundKinds
 {
     public const byte NoFloor = 0;
-    public const byte OtherFloor = 6;
-    public const byte PavedFloor = 7;
+    public const byte OtherFloor = 30;
+    public const byte PavedFloor = 31;
 
-    public static readonly GroundKind Grass = new("grass");
-    public static readonly GroundKind MarshGrass = new("marsh grass");
-    public static readonly GroundKind Path = new("path");
-    public static readonly GroundKind MarshMud = new("marsh mud");
-    public static readonly GroundKind MurkyWater = new("murky water");
+    public static readonly GroundKind Grass = new("grass", 19, true);
+    public static readonly GroundKind MarshGrass = new("marsh grass", 15, true);
+    public static readonly GroundKind Path = new("path", 2);
+    public static readonly GroundKind MarshMud = new("marsh mud", 1);
+    public static readonly GroundKind MurkyWater = new("murky water", 0, Sunken: true);
+    public static readonly GroundKind Sand = new("sand", 12);
+    public static readonly GroundKind PaleSand = new("pale sand", 11);
+    public static readonly GroundKind Snow = new("snow", 14);
+    public static readonly GroundKind Gravel = new("gravel", 8);
+    public static readonly GroundKind Ash = new("ash", 3);
+    public static readonly GroundKind ForestFloor = new("forest floor", 16, true);
+    public static readonly GroundKind Meadow = new("meadow", 20, true);
+    public static readonly GroundKind DarkGrass = new("dark grass", 18, true);
+    public static readonly GroundKind FlowerMeadow = new("flower meadow", 17, true);
+    public static readonly GroundKind CaveFloor = new("cave floor", 5);
+    public static readonly GroundKind StoneGround = new("stone ground", 6);
+    public static readonly GroundKind RockyGround = new("rocky ground", 7);
+    public static readonly GroundKind RedRock = new("red rock", 4);
+    public static readonly GroundKind DesertSand = new("desert sand", 10);
+    public static readonly GroundKind Dunes = new("dunes", 9);
+    public static readonly GroundKind Frost = new("frost", 13);
 
-    public static readonly IReadOnlyList<GroundKind> All = [Grass, MarshGrass, Path, MarshMud, MurkyWater];
+    public static readonly IReadOnlyList<GroundKind> All =
+    [
+        Grass, MarshGrass, Path, MarshMud, MurkyWater, Sand, PaleSand, Snow, Gravel, Ash, ForestFloor, Meadow,
+        DarkGrass,
+        FlowerMeadow, CaveFloor, StoneGround, RockyGround, RedRock, DesertSand, Dunes, Frost,
+    ];
 
     // The old soft-edge floors between two of these grounds count as their base ground: the shader draws the edge.
     // Edge sets with any other ground keep their own sprites.
@@ -27,7 +48,7 @@ public static class GroundKinds
 
     public static GroundKind? Of(int floorSprite) => KindsByFloor.GetValueOrDefault(floorSprite);
 
-    public static bool IsNatural(byte ground) => ground is > NoFloor and < OtherFloor;
+    public static bool IsNatural(byte ground) => ground > NoFloor && ground <= All.Count;
 
     public static byte IdOf(int floorSprite)
     {
@@ -65,6 +86,24 @@ public static class GroundKinds
         Add(kinds, Path, 35000, 35003);
         Add(kinds, MarshMud, 35750, 35753);
         Add(kinds, MurkyWater, 35800, 35803);
+        Add(kinds, Sand, 35100, 35103);
+        Add(kinds, PaleSand, 35200, 35203);
+        Add(kinds, PaleSand, 35300, 35303);
+        Add(kinds, Snow, 35400, 35403);
+        Add(kinds, Gravel, 37100, 37103);
+        Add(kinds, Ash, 37104, 37107);
+        Add(kinds, ForestFloor, 1003, 1003);
+        Add(kinds, ForestFloor, 1005, 1007);
+        Add(kinds, Meadow, 1118, 1118);
+        Add(kinds, DarkGrass, 16728, 16728);
+        Add(kinds, FlowerMeadow, 989, 989);
+        Add(kinds, CaveFloor, 402, 402);
+        Add(kinds, StoneGround, 500, 500);
+        Add(kinds, RockyGround, 950, 958);
+        Add(kinds, RedRock, 558, 558);
+        Add(kinds, DesertSand, 1002, 1002);
+        Add(kinds, Dunes, 116, 116);
+        Add(kinds, Frost, 16670, 16673);
         return kinds;
     }
 

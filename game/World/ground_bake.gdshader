@@ -8,7 +8,7 @@ render_mode unshaded, blend_disabled;
 // earth bank above water, the curb of paving, the boards of a walkway over water. Pixels of tiles that are not natural
 // ground stay clear, so their own floor sprites show.
 
-uniform sampler2D tiles : filter_nearest;        // per view tile: b = ground id (0 none, 1-5 grounds, 6 other floor, 7 paving), a = wall standing on it
+uniform sampler2D tiles : filter_nearest;        // per view tile: b = ground id (0 none, 1 to ground_count natural, 30 other floor, 31 paving), a = wall standing on it
 uniform sampler2D atlas : filter_nearest;
 uniform sampler2D warp : filter_nearest;         // map-space shift of the edge, rg, repeating every WARP_PERIOD tiles
 uniform vec2 picture_origin;                     // the picture's top-left in floor-layer pixels
@@ -16,11 +16,15 @@ uniform vec2 picture_size;
 uniform vec2 tile_origin;                        // floor-layer position of view tile (0, 0)
 uniform vec2 map_origin;                         // map position of view tile (0, 0)
 uniform int view_size = 54;
+uniform int ground_count;                        // natural grounds are ids 1 to ground_count, in the atlas in that order
+uniform int ground_priority[32];                 // by id: the higher grows over the lower where they meet
+uniform int ground_traits[32];                   // by id: LIFTS, SUNKEN
 
 const int NONE = 0;
-const int MURKY = 5;
-const int DECK = 6;
-const int PAVED = 7;
+const int DECK = 30;
+const int PAVED = 31;
+const int LIFTS = 1;
+const int SUNKEN = 2;
 const float TEXELS_PER_TILE = 32.0;
 const float PATTERN_TILES = 4.0;
 const float WARP_PERIOD = 16.0;
@@ -46,10 +50,10 @@ int ground_at_tile(ivec2 tile) {
 	return int(texelFetch(tiles, tile, 0).b * 255.0 + 0.5);
 }
 
-bool is_ground(int id) { return id >= 1 && id <= MURKY; }
-int priority(int id) { return MURKY - id; }
-bool lifts(int id) { return id == 1 || id == 2; }
-bool sunken(int id) { return id == MURKY; }
+bool is_ground(int id) { return id >= 1 && id <= ground_count; }
+int priority(int id) { return ground_priority[id]; }
+bool lifts(int id) { return (ground_traits[id] & LIFTS) != 0; }
+bool sunken(int id) { return (ground_traits[id] & SUNKEN) != 0; }
 
 // The view tile a game pixel belongs to and its continuous position in view tiles (u along columns, v along rows).
 // A pixel on a row where two diamonds meet belongs to the tile whose full-width middle row it is, like the sprites.
@@ -71,7 +75,7 @@ vec2 warped(vec2 position) {
 	return position + texelFetch(warp, cell, 0).rg;
 }
 
-int pulled(int id, int centre) { return (id == NONE || id == DECK || id == PAVED) ? centre : id; }
+int pulled(int id, int centre) { return is_ground(id) ? id : centre; }
 
 int ground_at(ivec2 pixel) {
 	ivec2 tile; vec2 position;
@@ -85,20 +89,40 @@ int ground_at(ivec2 pixel) {
 	if (abs(point.x - own.x) <= OWN_GROUND_REACH && abs(point.y - own.y) <= OWN_GROUND_REACH) {
 		return centre;
 	}
-	float pulls[8];
-	for (int id = 0; id < 8; id++) { pulls[id] = 0.0; }
+	int ids[9];
+	float pulls[9];
+	int count = 0;
 	for (int step_y = -1; step_y <= 1; step_y++) {
 		for (int step_x = -1; step_x <= 1; step_x++) {
 			ivec2 near = tile + ivec2(step_x, step_y);
 			vec2 offset = point - (vec2(near) + 0.5);
 			vec2 square = offset * offset;
 			float reach = max(0.0, 1.0 - sqrt(dot(square, square)) / (PULL_RADIUS * PULL_RADIUS));
-			pulls[pulled(ground_at_tile(near), centre)] += reach * reach;
+			int id = pulled(ground_at_tile(near), centre);
+			int slot = count;
+			for (int known = 0; known < count; known++) {
+				if (ids[known] == id) { slot = known; }
+			}
+			if (slot == count) {
+				ids[count] = id;
+				pulls[count] = 0.0;
+				count++;
+			}
+			pulls[slot] += reach * reach;
 		}
 	}
 	int strongest = centre;
-	for (int id = 1; id <= MURKY; id++) {
-		if (pulls[id] > pulls[strongest]) { strongest = id; }
+	float strongest_pull = 0.0;
+	for (int known = 0; known < count; known++) {
+		if (ids[known] == centre) { strongest_pull = pulls[known]; }
+	}
+	for (int known = 0; known < count; known++) {
+		bool stronger = pulls[known] > strongest_pull;
+		bool tie_to_lower = pulls[known] == strongest_pull && strongest != centre && ids[known] < strongest;
+		if (stronger || tie_to_lower) {
+			strongest = ids[known];
+			strongest_pull = pulls[known];
+		}
 	}
 	return strongest;
 }
