@@ -32,7 +32,8 @@ public static class MapSpriteRules
     private const int AfterNewTreeStumps = 38169;
     private const int OwnStumpOffset = 500;
 
-    private static readonly int[] TreesWithStumps = [320, 356, 358, 360, 362, 880, 882, 884, 1112, 1114, 1116, 1238, 1240];
+    private static readonly int[] TreesWithStumps =
+        [320, 356, 358, 360, 362, 880, 882, 884, 1112, 1114, 1116, 1238, 1240];
 
     // MyV2's own trees (Dec 2): each has its own stump, cut from its trunk, at sprite + 500 (38600-38663). The stumps and
     // logs placed as scenery in the same block (38112, 38124, 38134, 38144, 38158, 38164-38168) are low already.
@@ -135,6 +136,9 @@ public static class MapSpriteRules
 
     // A hidden wall or tree draws the next sprite, except where that isn't its low version: MyV2's trees become their own stumps,
     // its new walls their material's low block, and its arches stay whole (the same as merc.exe's hide_sprite).
+    public static bool IsTree(int sprite) =>
+        Array.IndexOf(TreesWithStumps, sprite) >= 0 || NewTreesWithOwnStumps.Contains(sprite);
+
     public static int LowSprite(int sprite)
     {
         var tree = Array.FindIndex(TreesWithStumps, stump => sprite == stump || sprite == stump + 1);

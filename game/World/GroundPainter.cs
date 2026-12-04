@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using Godot;
 using TheLastGate.Assets;
+using TheLastGate.Profiling;
 
 namespace TheLastGate.World;
 
@@ -18,6 +19,7 @@ public sealed class GroundPainter(SpriteLoader sprites)
     private const int PaintsPerRefresh = 6;
     private const float LipDarkening = 0.7f;
     private const float BankShadowDarkening = 0.72f;
+    private static readonly TimeSpan PaintTimePerRefresh = TimeSpan.FromMilliseconds(2);
     private static readonly Color LiftedTint = new(1.12f, 1.15f, 1.05f);
 
     private static readonly (byte Red, byte Green, byte Blue)[] BankColours =
@@ -33,12 +35,17 @@ public sealed class GroundPainter(SpriteLoader sprites)
     private readonly Dictionary<int, byte[]?> piecePixels = [];
     private int nextKey = FirstPaintedKey;
     private int paintsLeft = PaintsPerRefresh;
+    private long refreshStarted = Stopwatch.GetTimestamp();
 
     public bool Enabled { get; set; } = true;
 
     // Painting is spread over refreshes, so walking into new ground never stalls a frame: a tile over the budget shows
     // its plain ground until a later refresh paints it.
-    public void StartRefresh() => paintsLeft = PaintsPerRefresh;
+    public void StartRefresh()
+    {
+        paintsLeft = PaintsPerRefresh;
+        refreshStarted = Stopwatch.GetTimestamp();
+    }
 
     public int ShownFloor(int floorSprite, int mapX, int mapY, ReadOnlySpan<int> neighbourFloors)
     {
@@ -67,7 +74,7 @@ public sealed class GroundPainter(SpriteLoader sprites)
             return key;
         }
 
-        if (paintsLeft <= 0)
+        if (paintsLeft <= 0 || Stopwatch.GetElapsedTime(refreshStarted) > PaintTimePerRefresh)
         {
             return GroundKinds.PieceFor(kind, mapX, mapY);
         }
@@ -127,6 +134,7 @@ public sealed class GroundPainter(SpriteLoader sprites)
 
     private ImageTexture Paint(int mapX, int mapY)
     {
+        using var timing = Timings.Measure("world.ground.paint");
         var pixels = new byte[SpriteSize * SpriteSize * BytesPerPixel];
         foreach (var pixel in GroundBlend.Pixels(mapX, mapY, neighbourhood))
         {

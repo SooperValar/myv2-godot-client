@@ -603,10 +603,13 @@ public partial class WorldView : Node2D
                 environmentTint,
                 IsHighlighted(tileIndex, MapLayer.Floor),
                 areaFloors.Contains(tileIndex)));
+        var objectSprite = Session.MapFrames.ItemSprite(tileIndex);
         Show(
             scatter,
             tileIndex,
-            Session.MapFrames.ItemSprite(tileIndex) == 0 ? GroundScatter.SpriteFor(shownFloor, tile.X, tile.Y) : 0,
+            objectSprite == 0
+                ? GroundScatter.SpriteFor(shownFloor, tile.X, tile.Y)
+                : TreeShadows.KeyFor(objectSprite, Sprites.GetTexture(objectSprite)),
             new SpriteLook(tile.Light, environmentTint, false, false));
         Show(
             objects,
@@ -1102,6 +1105,7 @@ public partial class WorldView : Node2D
             {
                 0 => null,
                 <= GroundPainter.FirstPaintedKey => groundPainter?.PaintedTexture(spriteNumber),
+                < 0 => TreeShadows.Texture(spriteNumber),
                 _ => Sprites.GetTexture(spriteNumber),
             };
             node.Texture = texture;
