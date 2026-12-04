@@ -19,7 +19,9 @@ public sealed class GroundPainter(SpriteLoader sprites)
     private const int PaintsPerRefresh = 6;
     private const float LipDarkening = 0.7f;
     private const float BankShadowDarkening = 0.72f;
+    private const int PaintsPerFrame = 64;
     private static readonly TimeSpan PaintTimePerRefresh = TimeSpan.FromMilliseconds(2);
+    private static readonly TimeSpan PaintTimePerFrame = TimeSpan.FromMilliseconds(1.5);
     private static readonly Color LiftedTint = new(1.12f, 1.15f, 1.05f);
 
     private static readonly (byte Red, byte Green, byte Blue)[] BankColours =
@@ -37,22 +39,27 @@ public sealed class GroundPainter(SpriteLoader sprites)
     private readonly Dictionary<int, ImageTexture> paintedTextures = [];
     private readonly Dictionary<int, Image?> pieceImages = [];
     private readonly Dictionary<int, byte[]?> piecePixels = [];
+    private long budgetStarted = Stopwatch.GetTimestamp();
+    private TimeSpan budgetTime = PaintTimePerRefresh;
     private int nextKey = FirstPaintedKey;
     private int paintsLeft = PaintsPerRefresh;
-    private long refreshStarted = Stopwatch.GetTimestamp();
 
     public bool Enabled { get; set; } = true;
 
+    public bool HasBudget => paintsLeft > 0 && Stopwatch.GetElapsedTime(budgetStarted) <= budgetTime;
+
+    public bool LastWasPutOff { get; private set; }
+
     // Painting is spread over refreshes, so walking into new ground never stalls a frame: a tile over the budget shows
     // its plain ground until a later refresh paints it.
-    public void StartRefresh()
-    {
-        paintsLeft = PaintsPerRefresh;
-        refreshStarted = Stopwatch.GetTimestamp();
-    }
+    public void StartRefresh() => StartBudget(PaintsPerRefresh, PaintTimePerRefresh);
+
+    // Tiles put off during a refresh are painted over the following frames, a little in each.
+    public void StartFrame() => StartBudget(PaintsPerFrame, PaintTimePerFrame);
 
     public int ShownFloor(int floorSprite, int mapX, int mapY, ReadOnlySpan<int> neighbourFloors)
     {
+        LastWasPutOff = false;
         if (!Enabled || GroundKinds.Of(floorSprite) is not { } kind || !HasArt(kind))
         {
             return floorSprite;
@@ -78,8 +85,9 @@ public sealed class GroundPainter(SpriteLoader sprites)
             return key;
         }
 
-        if (paintsLeft <= 0 || Stopwatch.GetElapsedTime(refreshStarted) > PaintTimePerRefresh)
+        if (!HasBudget)
         {
+            LastWasPutOff = true;
             return GroundKinds.PieceFor(kind, mapX, mapY);
         }
 
@@ -94,6 +102,13 @@ public sealed class GroundPainter(SpriteLoader sprites)
         keysByTile[(mapX, mapY, signature)] = key;
         paintedTextures[key] = Paint(mapX, mapY);
         return key;
+    }
+
+    private void StartBudget(int paints, TimeSpan time)
+    {
+        paintsLeft = paints;
+        budgetTime = time;
+        budgetStarted = Stopwatch.GetTimestamp();
     }
 
     public Texture2D? PaintedTexture(int key) => paintedTextures.GetValueOrDefault(key);

@@ -59,6 +59,8 @@ public partial class WorldView : Node2D
     private readonly Dictionary<(SpriteTint Tint, bool Highlighted, bool Selected, int Outline), ShaderMaterial>
         tintMaterials = [];
 
+    private readonly HashSet<int> unpaintedTiles = [];
+
     private readonly Sprite2D walkMarker = new() { Centered = false, Visible = false };
 
     // The tiles are put together at a whole-number scale of the virtual resolution, and only the finished picture is
@@ -336,6 +338,7 @@ public partial class WorldView : Node2D
 
     public override void _Process(double delta)
     {
+        PaintPutOffGround();
         if (GlideMovement && glideRecorded)
         {
             PlaceGlided();
@@ -479,6 +482,7 @@ public partial class WorldView : Node2D
 
         Array.Fill(shownShadows, UnshownSprite);
         groundPainter?.Forget();
+        unpaintedTiles.Clear();
         Refresh();
     }
 
@@ -643,6 +647,25 @@ public partial class WorldView : Node2D
         return selected;
     }
 
+    private void PaintPutOffGround()
+    {
+        if (groundPainter == null || unpaintedTiles.Count == 0)
+        {
+            return;
+        }
+
+        groundPainter.StartFrame();
+        foreach (var tileIndex in unpaintedTiles.ToArray())
+        {
+            if (!groundPainter.HasBudget)
+            {
+                return;
+            }
+
+            ShowTile(tileIndex);
+        }
+    }
+
     private int ShownFloor(in MapTile tile, int column, int row)
     {
         Span<int> neighbourFloors = stackalloc int[GroundBlend.NeighbourhoodSize];
@@ -661,7 +684,18 @@ public partial class WorldView : Node2D
         }
 
         groundPainter ??= new GroundPainter(Sprites);
-        return groundPainter.ShownFloor(neighbourFloors[GroundBlend.CentreCell], tile.X, tile.Y, neighbourFloors);
+        var shown = groundPainter.ShownFloor(neighbourFloors[GroundBlend.CentreCell], tile.X, tile.Y, neighbourFloors);
+        var tileIndex = row * WorldMap.Size + column;
+        if (groundPainter.LastWasPutOff)
+        {
+            unpaintedTiles.Add(tileIndex);
+        }
+        else
+        {
+            unpaintedTiles.Remove(tileIndex);
+        }
+
+        return shown;
     }
 
     private void ShowShadow(int tileIndex, int characterSprite)
