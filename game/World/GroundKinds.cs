@@ -12,6 +12,7 @@ public static class GroundKinds
     public const byte NoFloor = 0;
     public const byte OtherFloor = 254;
     public const byte PavedFloor = 255;
+    public const byte LoosePaving = 253;
 
     public static readonly GroundKind Grass = new("grass", 27, true);
     public static readonly GroundKind MarshGrass = new("marsh grass", 22, true);
@@ -55,6 +56,11 @@ public static class GroundKinds
     private static readonly HashSet<int> PavedFloors = BuildPaved();
 
     public static GroundKind? Of(int floorSprite) => KindsByFloor.GetValueOrDefault(floorSprite);
+
+    // Paving stands on a curb only as part of a road or square, at least two tiles wide: a stone not in any paved 2 x 2
+    // block is a stepping stone or a broken bit of road, and lies flat in the ground.
+    public static byte Settle(byte ground, bool inPavedBlock) =>
+        ground == PavedFloor && !inPavedBlock ? LoosePaving : ground;
 
     public static bool IsNatural(byte ground) => ground > NoFloor && ground <= All.Count;
 

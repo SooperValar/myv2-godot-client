@@ -8,7 +8,7 @@ render_mode unshaded, blend_disabled;
 // earth bank above water, the curb of paving, the boards of a walkway over water. Pixels of tiles that are not natural
 // ground stay clear, so their own floor sprites show, but for a see-through dark at the foot of walls.
 
-uniform sampler2D tiles : filter_nearest;        // per view tile: b = ground id (0 none, 1 to ground_count natural, 254 other floor, 255 paving), a = wall standing on it
+uniform sampler2D tiles : filter_nearest;        // per view tile: b = ground id (0 none, 1 to ground_count natural, 253 loose paving, 254 other floor, 255 paving), a = wall standing on it
 uniform sampler2D atlas : filter_nearest;
 uniform sampler2D warp : filter_nearest;         // map-space shift of the edge, rg, repeating every WARP_PERIOD tiles
 uniform vec2 picture_origin;                     // the picture's top-left in floor-layer pixels

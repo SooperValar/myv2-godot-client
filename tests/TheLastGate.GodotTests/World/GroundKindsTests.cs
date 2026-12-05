@@ -45,6 +45,13 @@ public class GroundKindsTests
         AssertThat(GroundKinds.IsNatural((byte)id)).IsEqual(natural);
     }
 
+    [TestCase(GroundKinds.PavedFloor, false, GroundKinds.LoosePaving)]
+    [TestCase(GroundKinds.PavedFloor, true, GroundKinds.PavedFloor)]
+    [TestCase(GroundKinds.OtherFloor, false, GroundKinds.OtherFloor)]
+    [TestCase(GroundKinds.NoFloor, false, GroundKinds.NoFloor)]
+    public void Settle_LaysPavingOutsideAnyPaved2x2BlockFlat(byte ground, bool inPavedBlock, byte settled) =>
+        AssertThat(GroundKinds.Settle(ground, inPavedBlock)).IsEqual(settled);
+
     [TestCase]
     public void All_FitsTheShadersTablesBelowTheBuiltFloors()
     {

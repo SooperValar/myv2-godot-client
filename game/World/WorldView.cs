@@ -669,10 +669,7 @@ public partial class WorldView : Node2D
     // such tiles get tufts).
     private (byte Ground, bool Plain) GroundAround(int column, int row)
     {
-        var ground = GroundKinds.IdOf(
-            MapSpriteRules.FloorSprite(
-                State.Map.Tiles[row * WorldMap.Size + column],
-                Session.MapFrames.TickCount));
+        var ground = GroundKinds.Settle(GroundIdAt(column, row), InPavedBlock(column, row));
         var plain = GroundKinds.IsNatural(ground);
         for (var stepY = -1; stepY <= 1 && plain; stepY++)
         {
@@ -691,6 +688,26 @@ public partial class WorldView : Node2D
         }
 
         return (ground, plain);
+    }
+
+    private byte GroundIdAt(int column, int row) =>
+        column is >= 0 and < WorldMap.Size && row is >= 0 and < WorldMap.Size
+            ? GroundKinds.IdOf(
+                MapSpriteRules.FloorSprite(State.Map.Tiles[row * WorldMap.Size + column], Session.MapFrames.TickCount))
+            : GroundKinds.NoFloor;
+
+    private bool InPavedBlock(int column, int row)
+    {
+        bool Paved(int x, int y) => GroundIdAt(x, y) == GroundKinds.PavedFloor;
+        foreach (var (stepX, stepY) in (ReadOnlySpan<(int, int)>)[(1, 1), (1, -1), (-1, 1), (-1, -1)])
+        {
+            if (Paved(column + stepX, row) && Paved(column, row + stepY) && Paved(column + stepX, row + stepY))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void ShowGround(int tileIndex, byte ground, SpriteLook look, bool wallShade)
