@@ -127,7 +127,9 @@ public partial class ItemSlotView : ClickArea, IHudContextUser
     public static int ContentLift(Texture2D texture)
     {
         var content = texture.GetImage().GetUsedRect();
-        return content.Size.Y == 0 ? 0 : (int)MathF.Round(texture.GetHeight() / 2f - (content.Position.Y + content.Size.Y / 2f));
+        return content.Size.Y == 0
+            ? 0
+            : (int)MathF.Round(texture.GetHeight() / 2f - (content.Position.Y + content.Size.Y / 2f));
     }
 
     private static ShaderMaterial? OutlineMaterial(int tier)
