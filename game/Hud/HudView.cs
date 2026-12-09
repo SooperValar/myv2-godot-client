@@ -66,6 +66,7 @@ public partial class HudView : Control
     private static readonly Vector2 OffScreen = new(-1, -1);
 
     private readonly DepotPage depotPage = new();
+    private readonly Dictionary<Node, Func<bool>> escapeActions = [];
     private readonly ExitSequence exit = new();
     private readonly FocusCache focusCache = new(search => Task.Run(search));
     private readonly GravePage gravePage = new();
@@ -387,6 +388,7 @@ public partial class HudView : Control
         AddChild(helpWindow);
         helpWindow.ClosePressed += () => helpWindow.Visible = false;
         helpWindow.PageRequested += (page, argument) => sendCommand(HelpPackets.For(page, argument));
+        AddEscapeActions();
         GetNode<SkillList>("%Skills").PlannerButton.Released += ClickPlannerButton;
         var optionsWindow = GetNode<OptionsWindowView>("%OptionsWindow");
         optionsWindow.TabChosen += ChooseOptionsTab;
@@ -1559,10 +1561,54 @@ public partial class HudView : Control
         }
     }
 
-    // With a window open, Escape only closes it; otherwise it stops what the character is doing.
+    public bool ClosesOnEscape(Node window) => escapeActions.ContainsKey(window);
+
+    private void AddEscapeActions()
+    {
+        bool CloseShop() => gameSession?.CloseShop() == true;
+        bool ClosePlanner() => gameSession?.PlannerWindow.CloseByEscape() == true;
+
+        escapeActions[helpWindow!] = () =>
+        {
+            helpWindow!.Visible = false;
+            return true;
+        };
+        escapeActions[sessionStatsWindow!] = () =>
+        {
+            var open = gameSession?.SessionStatsOpen == true;
+            ShowSessionStats(false);
+            return open;
+        };
+        escapeActions[plannerAdvanced!] = ClosePlanner;
+        escapeActions[plannerWindow!] = ClosePlanner;
+        escapeActions[worldMapWindow!] = () => gameSession?.WorldMapWindow.CloseByEscape() == true;
+        escapeActions[GetNode("%OptionsWindow")] = () => gameSession?.OptionsWindow.Close() == true;
+        escapeActions[GetNode("%TextWindows")] = () => gameSession?.TextWindows.CloseByEscape() == true;
+        escapeActions[GetNode("%SkillTreeWindow")] = () => gameSession?.SkillTreeWindow.Close() == true;
+        escapeActions[GetNode("%WaypointWindow")] = () => gameSession?.WaypointWindow.Close() == true;
+        escapeActions[GetNode("%SmithWindow")] = CloseShop;
+        escapeActions[GetNode("%DepotWindow")] = CloseShop;
+        escapeActions[GetNode("%ShopWindow")] = CloseShop;
+    }
+
+    private bool CloseTheFrontWindow()
+    {
+        for (var childIndex = GetChildCount() - 1; childIndex >= 0; childIndex--)
+        {
+            var child = GetChild(childIndex);
+            if (child is CanvasItem { Visible: true } && escapeActions.TryGetValue(child, out var close) && close())
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // With a window open, Escape only closes the one in front; otherwise it stops what the character is doing.
     private void PressEscape()
     {
-        var closedAWindow = gameSession?.CloseWindowsByEscape() == true;
+        var closedAWindow = CloseTheFrontWindow();
         if (closedAWindow)
         {
             Refresh(selectedCharacter);

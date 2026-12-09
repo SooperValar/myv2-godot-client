@@ -40,6 +40,8 @@ public partial class ItemSlotView : ClickArea, IHudContextUser
 
     public Func<ItemTooltipRequest?>? TooltipRequest { get; set; }
 
+    public int ShownSprite { get; private set; }
+
     public void ShowContext(HudContext context)
     {
         fonts = context.Fonts;
@@ -68,6 +70,7 @@ public partial class ItemSlotView : ClickArea, IHudContextUser
 
     public void Show(ItemSlot item, IReadOnlyList<ItemOverlay> overlays, bool blocked, ItemMark mark = default)
     {
+        ShownSprite = item.Sprite;
         var itemSprite = GetNode<ArchiveSprite>("Highlighted/Item");
         itemSprite.SpriteNumber = item.Sprite;
         itemSprite.Material = item.Sprite != 0 ? OutlineMaterial(mark.Tier) : null;
@@ -124,7 +127,9 @@ public partial class ItemSlotView : ClickArea, IHudContextUser
     public static int ContentLift(Texture2D texture)
     {
         var content = texture.GetImage().GetUsedRect();
-        return content.Size.Y == 0 ? 0 : (int)MathF.Round(texture.GetHeight() / 2f - (content.Position.Y + content.Size.Y / 2f));
+        return content.Size.Y == 0
+            ? 0
+            : (int)MathF.Round(texture.GetHeight() / 2f - (content.Position.Y + content.Size.Y / 2f));
     }
 
     private static ShaderMaterial? OutlineMaterial(int tier)

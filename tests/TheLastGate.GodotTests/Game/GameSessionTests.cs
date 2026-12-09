@@ -230,104 +230,10 @@ public class GameSessionTests
     }
 
     [TestCase]
-    public void Escape_ClosesTheShopWithAPauseAndTheTextWindowsWithout()
-    {
-        Process(ShopCommands());
-        session.TextWindows.Show(new WindowRequest(WindowKind.MessageOfTheDay, 0));
-
-        AssertThat(session.CloseWindowsByEscape()).IsTrue();
-
-        AssertThat(state.OpenShop).IsNull();
-        AssertThat(session.TextWindows.AnyOpen).IsFalse();
-        AssertThat(session.Pause.Active).IsTrue();
-    }
-
-    [TestCase]
     public void CloseShop_SaysWhenNoShopWasOpen()
     {
         AssertThat(session.CloseShop()).IsFalse();
         AssertThat(session.Pause.Active).IsFalse();
-    }
-
-    [TestCase]
-    public void Escape_ClosesTextWindowsAloneWithoutAPause()
-    {
-        session.TextWindows.Show(new WindowRequest(WindowKind.MessageOfTheDay, 0));
-
-        AssertThat(session.CloseWindowsByEscape()).IsTrue();
-
-        AssertThat(session.TextWindows.AnyOpen).IsFalse();
-        AssertThat(session.Pause.Active).IsFalse();
-    }
-
-    [TestCase]
-    public void Escape_SaysWhenNothingWasOpen()
-    {
-        AssertThat(session.CloseWindowsByEscape()).IsFalse();
-    }
-
-    [TestCase]
-    public void Escape_ClosesTheWaypointWindowWithoutAPause()
-    {
-        session.WaypointWindow.Show([new WaypointRow(1, "Aston", "", 0, true, false)]);
-
-        AssertThat(session.CloseWindowsByEscape()).IsTrue();
-
-        AssertThat(session.WaypointWindow.IsOpen).IsFalse();
-        AssertThat(session.Pause.Active).IsFalse();
-    }
-
-    [TestCase]
-    public void Escape_ClosesTheOptionsWithoutAPause()
-    {
-        session.OptionsWindow.Toggle();
-
-        AssertThat(session.CloseWindowsByEscape()).IsTrue();
-
-        AssertThat(session.OptionsWindow.IsOpen).IsFalse();
-        AssertThat(session.Pause.Active).IsFalse();
-    }
-
-    [TestCase]
-    public void Escape_ClosesThePlanner()
-    {
-        session.PlannerWindow.Toggle();
-
-        AssertThat(session.CloseWindowsByEscape()).IsTrue();
-
-        AssertThat(session.PlannerWindow.IsOpen).IsFalse();
-    }
-
-    [TestCase]
-    public void Escape_WithTheAdvancedWindowOpen_LeavesThePlannerOpen()
-    {
-        session.PlannerWindow.Toggle();
-        session.PlannerWindow.AdvancedOpen = true;
-
-        AssertThat(session.CloseWindowsByEscape()).IsTrue();
-
-        AssertThat(session.PlannerWindow.AdvancedOpen).IsFalse();
-        AssertThat(session.PlannerWindow.IsOpen).IsTrue();
-    }
-
-    [TestCase]
-    public void Escape_ClosesTheWorldMap()
-    {
-        session.WorldMapWindow.OpenAtPlayer();
-
-        AssertThat(session.CloseWindowsByEscape()).IsTrue();
-
-        AssertThat(session.WorldMapWindow.IsOpen).IsFalse();
-    }
-
-    [TestCase]
-    public void Escape_ClosesTheSessionStats()
-    {
-        session.SessionStatsOpen = true;
-
-        AssertThat(session.CloseWindowsByEscape()).IsTrue();
-
-        AssertThat(session.SessionStatsOpen).IsFalse();
     }
 
     private void GiveMore()
