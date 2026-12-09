@@ -45,6 +45,8 @@ public partial class HelpWindowView : CenterContainer
 
     private VBoxContainer Lines => GetNode<VBoxContainer>("%Lines");
 
+    private VBoxContainer Items => GetNode<VBoxContainer>("%Items");
+
     private ProceduralTabs Pages => GetNode<ProceduralTabs>("%Pages");
 
     private ProceduralButton Back => GetNode<ProceduralButton>("%Back");
@@ -118,7 +120,9 @@ public partial class HelpWindowView : CenterContainer
 
         ShowSubTabs(number, page);
 
-        var table = number != HelpPageNumber.Quest;
+        var items = HelpItemCards.HasPictures(page);
+        ShowItems(items ? page : null);
+        var table = number != HelpPageNumber.Quest && !items;
         Table.Visible = table;
         if (table)
         {
@@ -148,6 +152,25 @@ public partial class HelpWindowView : CenterContainer
         }
 
         GetNode<ScrollContainer>("%Scroll").ScrollVertical = 0;
+    }
+
+    private void ShowItems(HelpPage? page)
+    {
+        foreach (var child in Items.GetChildren())
+        {
+            child.Free();
+        }
+
+        Items.Visible = page != null;
+        if (page == null)
+        {
+            return;
+        }
+
+        foreach (var card in HelpItemCards.Cards(page))
+        {
+            Items.AddChild(card);
+        }
     }
 
     private void ShowSubTabs(HelpPageNumber number, HelpPage page)

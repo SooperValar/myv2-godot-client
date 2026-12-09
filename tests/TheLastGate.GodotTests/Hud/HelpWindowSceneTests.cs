@@ -136,6 +136,91 @@ public class HelpWindowSceneTests
         AssertThat(window.ShownTab).IsEqual(4);
     }
 
+    [TestCase]
+    public void APageWithPictures_ShowsItemCardsInsteadOfTheTable()
+    {
+        window.Open(HelpPageNumber.Weapons);
+
+        window.ShowPage(HelpPageNumber.Weapons, SwordsPage());
+
+        AssertThat(window.GetNode<Control>("%Table").Visible).IsFalse();
+        var items = window.GetNode<VBoxContainer>("%Items");
+        AssertThat(items.Visible).IsTrue();
+        AssertThat(items.GetChildCount()).IsEqual(3);
+        AssertThat(Texts(items)).Contains("Bronze Sword", "Agility", "10", "Weapon value", "4", "Special:", "Nothing");
+        AssertThat(Sprites(items)).ContainsExactly(440, 445);
+    }
+
+    [TestCase]
+    public void AnArmorSet_ShowsEveryPieceWithItsCaptionAndTheTotal()
+    {
+        window.Open(HelpPageNumber.Armor);
+
+        window.ShowPage(HelpPageNumber.Armor, ArmorPage());
+
+        var items = window.GetNode<VBoxContainer>("%Items");
+        AssertThat(Sprites(items)).ContainsExactly(1385, 1390, 1400);
+        AssertThat(Texts(items))
+            .Contains("Bronze", "Helmet", "Cloak", "Armor", "AV 1", "Full set, all 3 pieces:", "AV 3");
+    }
+
+    [TestCase]
+    public void APageWithoutPictures_StaysATable()
+    {
+        window.Open(HelpPageNumber.Weapons);
+        window.ShowPage(HelpPageNumber.Weapons, SwordsPage());
+
+        window.Open(HelpPageNumber.Commands);
+        window.ShowPage(HelpPageNumber.Commands, CommandsPage());
+
+        AssertThat(window.GetNode<Control>("%Table").Visible).IsTrue();
+        AssertThat(window.GetNode<Control>("%Items").Visible).IsFalse();
+        AssertThat(window.GetNode<Control>("%Items").GetChildCount()).IsEqual(0);
+    }
+
+    private static List<string> Texts(Node node) =>
+        node.FindChildren("*", nameof(Label), true, false).Cast<Label>().Select(label => label.Text).ToList();
+
+    private static List<int> Sprites(Node node) =>
+        node.FindChildren("*", "", true, false).OfType<ArchiveSprite>().Select(sprite => sprite.SpriteNumber).ToList();
+
+    private static HelpPage SwordsPage() =>
+        new(
+            0,
+            [new HelpHeading("Weapon", false, 2)],
+            [
+                new HelpRow(
+                    1,
+                    ["Bronze Sword", "10"],
+                    [new HelpPicture(440, "", "")],
+                    [new HelpStat("Agility", "10", 1)],
+                    [new HelpStat("Weapon value", "4", GreenFont)]),
+                new HelpRow(1, ["Special:", ""]),
+                new HelpRow(GreenFont, ["Skua's Sword", "24"], [new HelpPicture(445, "", "")], [], []),
+                new HelpRow(LabelFont, ["", "Needs"]),
+            ],
+            [],
+            []);
+
+    private static HelpPage ArmorPage() =>
+        new(
+            0,
+            [new HelpHeading("Armor", false, 2)],
+            [
+                new HelpRow(
+                    1,
+                    ["Bronze", "12"],
+                    [
+                        new HelpPicture(1385, "Helmet", "AV 1"),
+                        new HelpPicture(1390, "Cloak", "AV 1"),
+                        new HelpPicture(1400, "Armor", "AV 1"),
+                    ],
+                    [new HelpStat("Agility", "12", 1)],
+                    [new HelpStat("Full set, all 3 pieces", "AV 3", GreenFont)]),
+            ],
+            [],
+            []);
+
     private static bool IsLive(Node node) => !node.IsQueuedForDeletion();
 
     private static HelpPage CommandsPage() =>

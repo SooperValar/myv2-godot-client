@@ -122,6 +122,13 @@ Selectable = true
 WrapsCells = true
 CellGap = 8
 
+[node name="Items" type="VBoxContainer" parent="Window/Frame/Layout/Body/Pages/Page/Content/Scroll/Room/Rows" unique_id=1288409651]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
 [node name="Lines" type="VBoxContainer" parent="Window/Frame/Layout/Body/Pages/Page/Content/Scroll/Room/Rows" unique_id=1877399354]
 unique_name_in_owner = true
 layout_mode = 2
