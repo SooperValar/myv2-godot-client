@@ -12,6 +12,7 @@ namespace TheLastGate.GodotTests.Hud;
 public class StatRowTests
 {
     private static readonly StatLine Raisable = new("Axe", TextColour.Yellow, 4, 109, true, 9);
+    private static readonly StatLine LongNumbers = new("Axe", TextColour.Yellow, 9999, 99999, true, 99999999);
     private static readonly MetaLine Offense = new("Attack Speed", TextColour.Green, "2.63", "%");
 
     private StatRow row = null!;
@@ -54,6 +55,17 @@ public class StatRowTests
         row.ShowMeta(Offense, 3);
         await Frame();
         AssertThat(Widths("%NameCell", "%ValueCell", "%AffixCell")).ContainsExactly(126f, 54f, 48f);
+    }
+
+    [TestCase]
+    public async Task LongNumbers_LeaveTheColumnsTheirWidths()
+    {
+        row.Show(LongNumbers, 0, true);
+        await Frame();
+
+        AssertThat(Widths("%NameCell", "%CurrentCell", "%RaiseArea", "%LowerArea", "%CostCell"))
+            .ContainsExactly(126f, 28f, 13f, 13f, 48f);
+        AssertThat(row.Size.X).IsEqual(228f);
     }
 
     private static async Task Frame()

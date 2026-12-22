@@ -49,6 +49,7 @@ layout_mode = 2
 size_flags_vertical = 0
 text = "10"
 horizontal_alignment = 2
+clip_text = true
 script = ExtResource("2_label")
 
 [node name="NameArea" type="Control" parent="NameCell" unique_id=810169428]
@@ -79,6 +80,7 @@ layout_mode = 2
 size_flags_vertical = 0
 text = "12"
 horizontal_alignment = 2
+clip_text = true
 script = ExtResource("2_label")
 
 [node name="RaiseArea" type="Control" parent="." unique_id=354450040]
@@ -185,6 +187,7 @@ layout_mode = 2
 size_flags_vertical = 0
 text = "150"
 horizontal_alignment = 2
+clip_text = true
 script = ExtResource("2_label")
 
 [node name="ValueCell" type="Container" parent="." unique_id=716952486]
