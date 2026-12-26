@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Exports the game for one platform and packs it with Velopack into a releases folder.
 # Usage: tools/package-release.sh <win|linux> <version> <channel> <notes-file> <releases-dir> <myv2-art-dir>
-# GODOT overrides the Godot console executable; vpk 1.2.161 must be on PATH.
+# GODOT overrides the Godot console executable; vpk 1.2.161 must be on PATH, and on Windows NSIS (makensis) too.
 # The art folder holds MyV2's gx00.dat/.idx, pnglib.dat/.idx, GFX/ and sfx/; the game reads them beside its executable.
 set -euo pipefail
 
@@ -83,3 +83,7 @@ vpk pack \
     --outputDir "$releases" \
     --releaseNotes "$notes" \
     --icon "$icon"
+
+if [ "$platform" = win ]; then
+    bash "$repo/tools/installer/build-installer.sh" "$version" "$releases/MercenariesOfAsgardV2-win-Setup.exe" "$icon"
+fi
