@@ -167,6 +167,13 @@ jobs:
           chmod +x "$godot"
           echo "GODOT=$godot" >> "$GITHUB_ENV"
 
+      - name: Install NSIS
+        if: runner.os == 'Windows'
+        run: |
+          if ! command -v makensis > /dev/null && [ ! -x "/c/Program Files (x86)/NSIS/makensis.exe" ]; then
+            choco install nsis -y --no-progress
+          fi
+
       - name: Install vpk
         run: |
           dotnet tool install --global vpk --version "$VPK_VERSION"
