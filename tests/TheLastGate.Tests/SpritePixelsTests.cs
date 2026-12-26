@@ -38,10 +38,35 @@ public class SpritePixelsTests
     [Fact]
     public void ApplyMagentaKey_ClearsOnlyOpaqueMagenta()
     {
-        byte[] rgba = [255, 0, 255, 255, 255, 0, 255, 128, 255, 1, 255, 255];
+        byte[] rgba = [255, 0, 255, 255, 255, 0, 255, 128];
 
         SpritePixels.ApplyMagentaKey(rgba);
 
-        Assert.Equal(new byte[] { 255, 0, 255, 0, 255, 0, 255, 128, 255, 1, 255, 255 }, rgba);
+        Assert.Equal(new byte[] { 255, 0, 255, 0, 255, 0, 255, 128 }, rgba);
+    }
+
+    [Theory]
+    [InlineData(248, 0, 248)]
+    [InlineData(250, 3, 252)]
+    public void ApplyMagentaKey_ClearsPinksThatAre16BitMagenta(byte red, byte green, byte blue)
+    {
+        byte[] rgba = [red, green, blue, 255];
+
+        SpritePixels.ApplyMagentaKey(rgba);
+
+        Assert.Equal(0, rgba[3]);
+    }
+
+    [Theory]
+    [InlineData(247, 0, 255)]
+    [InlineData(255, 4, 255)]
+    [InlineData(255, 0, 247)]
+    public void ApplyMagentaKey_KeepsColoursThatAreNot16BitMagenta(byte red, byte green, byte blue)
+    {
+        byte[] rgba = [red, green, blue, 255];
+
+        SpritePixels.ApplyMagentaKey(rgba);
+
+        Assert.Equal(255, rgba[3]);
     }
 }

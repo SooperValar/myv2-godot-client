@@ -11,7 +11,7 @@ public class BindingsTests
     [TestCase]
     public void All_HasEveryBindingOfTheCurrentClientOnce()
     {
-        AssertThat(Bindings.All.Count).IsEqual(51);
+        AssertThat(Bindings.All.Count).IsEqual(61);
         AssertThat(Bindings.All.Select(binding => binding.Id).Distinct().Count()).IsEqual(Bindings.All.Count);
     }
 
@@ -41,6 +41,8 @@ public class BindingsTests
     [TestCase("exit_hotkey", "Exit", BindingCategory.General)]
     [TestCase("gc_transfer_hotkey", "Transfer", BindingCategory.GuildCommands)]
     [TestCase("gc_attack_hotkey", "GC Attack", BindingCategory.GuildCommands)]
+    [TestCase("macro_1", "Macro 1", BindingCategory.Macro)]
+    [TestCase("macro_10", "Macro 10", BindingCategory.Macro)]
     public void All_MatchesTheCurrentClientsNames(string id, string name, BindingCategory category)
     {
         var binding = Bindings.All.Single(binding => binding.Id == id);
@@ -81,6 +83,23 @@ public class BindingsTests
     public void SpellSlot_IgnoresOtherBindings(string id)
     {
         AssertThat(Bindings.SpellSlot(id)).IsNull();
+    }
+
+    [TestCase("macro_1", 0)]
+    [TestCase("macro_10", 9)]
+    public void MacroSlot_FindsTheSlotOfAMacroBinding(string id, int slot)
+    {
+        AssertThat(Bindings.MacroSlot(id)).IsEqual(slot);
+        AssertThat(Bindings.MacroId(slot)).IsEqual(id);
+    }
+
+    [TestCase("macro_")]
+    [TestCase("macro_0")]
+    [TestCase("macro_11")]
+    [TestCase("spell_1")]
+    public void MacroSlot_IgnoresOtherBindings(string id)
+    {
+        AssertThat(Bindings.MacroSlot(id)).IsNull();
     }
 
     [TestCase("A", MapKeys.Ctrl, "Ctrl+A", "C-A")]

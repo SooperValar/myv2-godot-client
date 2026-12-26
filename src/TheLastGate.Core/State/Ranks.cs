@@ -4,10 +4,11 @@ namespace TheLastGate.State;
 
 public static class Ranks
 {
+    // The MyV2 server's points2rank (helper.c), with the names its client shows.
     private static readonly int[] PointsNeeded =
     [
-        250, 1750, 7000, 21000, 52500, 115500, 231000, 429000, 750750, 1251250, 2002000, 3094000, 4641000, 6783000,
-        9690000, 13566000, 18653250, 25236750, 33649000, 44275000, 57557500, 74002500, 94185000, 118755000,
+        50, 850, 4900, 17700, 48950, 113750, 233800, 438600, 766650, 1266650, 1998700, 3035500, 4463550, 6384350,
+        8915600, 12192400, 16368450, 21617250, 28133300, 36133300, 49014500, 63000600, 80977100,
     ];
 
     private static readonly string[] Names =
@@ -15,7 +16,7 @@ public static class Ranks
         "Private", "Private First Class", "Lance Corporal", "Corporal", "Sergeant", "Staff Sergeant",
         "Master Sergeant", "First Sergeant", "Sergeant Major", "Second Lieutenant", "First Lieutenant", "Captain",
         "Major", "Lieutenant Colonel", "Colonel", "Brigadier General", "Major General", "Lieutenant General",
-        "General", "Field Marshal", "Knight", "Baron", "Earl", "Marquess", "Warlord",
+        "General", "Field Marshal", "Knight", "Baron", "Earl", "Warlord",
     ];
 
     public static int Number(int points)

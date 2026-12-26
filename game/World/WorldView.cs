@@ -21,6 +21,7 @@ public partial class WorldView : Node2D
     private const int DefaultTextColour = 0;
     private const int UnshownEffect = -1;
     private const int UnshownSprite = -1;
+    private const float SameScaleTolerance = 0.001f;
     private const float HighlightBrightness = 2f;
     private const float ShadowAlpha = 0.5f;
     private const string TintShaderPath = "res://World/sprite_tint.gdshader";
@@ -50,11 +51,15 @@ public partial class WorldView : Node2D
     private readonly Dictionary<Node, Node> placedUnder = [];
     private readonly List<Sprite2D> queuedNumberMarkers = [];
     private readonly List<Sprite2D> queuedUseMarkers = [];
+    private readonly SpriteLayer scatter = new();
     private readonly Sprite2D[] shadowNodes = new Sprite2D[TileCount];
     private readonly int[] shownShadows = new int[TileCount];
     private readonly TileEffects?[] tileEffects = new TileEffects?[TileCount];
+
     private readonly Dictionary<(SpriteTint Tint, bool Highlighted, bool Selected, int Outline), ShaderMaterial>
         tintMaterials = [];
+
+
     private readonly Sprite2D walkMarker = new() { Centered = false, Visible = false };
 
     // The tiles are put together at a whole-number scale of the virtual resolution, and only the finished picture is
@@ -77,6 +82,7 @@ public partial class WorldView : Node2D
     private bool glideMovement;
     private bool glideRecorded;
     private Shader? glowShader;
+    private GroundPicture? groundPicture;
     private MapAction hover = MapAction.Nothing;
     private Vector2I mapShift = new(IsometricProjection.BaseMapShiftX, 0);
     private PackedScene nameplateScene = null!;
@@ -89,8 +95,11 @@ public partial class WorldView : Node2D
     public GameState State { get; set; } = null!;
     public GameSession Session { get; set; } = null!;
     public SpriteLoader Sprites { get; set; } = null!;
+
     public IFontSet Fonts { get; set; } = null!;
     public bool HideWalls { get; set; } = true;
+
+    public bool GroundDetail { get; set; } = true;
     public bool ShowNames { get; set; } = true;
     public bool ShowHealthPercent { get; set; } = true;
     public bool ShowHealthBars { get; set; }
@@ -130,7 +139,7 @@ public partial class WorldView : Node2D
             }
 
             worldGamma = value;
-            foreach (var layer in (SpriteLayer[])[floors, objects, characters])
+            foreach (var layer in (SpriteLayer[])[floors, scatter, objects, characters])
             {
                 Array.Fill(layer.ShownEffects, UnshownEffect);
             }
@@ -173,6 +182,7 @@ public partial class WorldView : Node2D
         floorLayer = AddLayer();
         objectLayer = AddLayer();
         floors.Holder = floorLayer;
+        scatter.Holder = floorLayer;
         objects.Holder = objectLayer;
         characters.Holder = objectLayer;
         for (var row = WorldMap.Size - 1; row >= 0; row--)
@@ -184,6 +194,14 @@ public partial class WorldView : Node2D
                 objects.Nodes[tileIndex] = AddSpriteNode(objectLayer, column, row);
                 characters.Nodes[tileIndex] = AddSpriteNode(objectLayer, column, row);
                 shadowNodes[tileIndex] = AddShadowNode(characters.Nodes[tileIndex]);
+            }
+        }
+
+        for (var row = WorldMap.Size - 1; row >= 0; row--)
+        {
+            for (var column = 0; column < WorldMap.Size; column++)
+            {
+                scatter.Nodes[column + row * WorldMap.Size] = AddSpriteNode(floorLayer, column, row);
             }
         }
 
@@ -321,6 +339,7 @@ public partial class WorldView : Node2D
 
     public override void _Process(double delta)
     {
+        CommitGround();
         if (GlideMovement && glideRecorded)
         {
             PlaceGlided();
@@ -421,6 +440,7 @@ public partial class WorldView : Node2D
     public void Refresh()
     {
         using var timing = Timings.Measure("world.refresh");
+        groundPicture ??= MakeGroundPicture();
         var selectedIsShown = false;
         charactersShown.Clear();
         var target = State.Player.Target;
@@ -444,6 +464,7 @@ public partial class WorldView : Node2D
         }
 
         ReleaseUnusedNameplates();
+        CommitGround();
         PlaceMarkers(markerTiles);
         if (!selectedIsShown)
         {
@@ -456,12 +477,13 @@ public partial class WorldView : Node2D
     // A tile only loads its texture when its sprite number changes, so a new sprite swap has every tile loaded again.
     public void RedrawSprites()
     {
-        foreach (var layer in (SpriteLayer[])[floors, objects, characters])
+        foreach (var layer in (SpriteLayer[])[floors, scatter, objects, characters])
         {
             Array.Fill(layer.ShownSprites, UnshownSprite);
         }
 
         Array.Fill(shownShadows, UnshownSprite);
+        groundPicture?.BakeAgain();
         Refresh();
     }
 
@@ -469,6 +491,14 @@ public partial class WorldView : Node2D
     {
         if (!GlideMovement)
         {
+            return;
+        }
+
+        // The server scrolls the map and sets its origin only for our own character, so while spectating every
+        // tile keeps our position and each of the target's steps would glide forward and back again.
+        if (State.Spectating)
+        {
+            StopGliding();
             return;
         }
 
@@ -496,7 +526,7 @@ public partial class WorldView : Node2D
 
         var tileIndex = (int)column + (int)row * WorldMap.Size;
         return new TileSprites(
-            floors.ShownSprites[tileIndex],
+            State.Map.Tiles[tileIndex].BackgroundSprite,
             objects.ShownSprites[tileIndex],
             characters.ShownSprites[tileIndex]);
     }
@@ -532,8 +562,19 @@ public partial class WorldView : Node2D
             (int)Math.Ceiling(Math.Max(windowSize.X / virtualSize.X, windowSize.Y / virtualSize.Y)));
         worldCanvas.Size = (Vector2I)(virtualSize * scale);
         worldCanvas.CanvasTransform = Transform2D.Identity.Scaled(new Vector2(scale, scale));
+        worldCanvas.OversamplingOverride = scale;
         worldPicture.Scale = new Vector2(1f / scale, 1f / scale);
+        worldPicture.TextureFilter = ShownAtDrawnSize(windowSize / virtualSize, scale)
+            ? TextureFilterEnum.Nearest
+            : TextureFilterEnum.Linear;
     }
+
+    // Shrinking the drawn world to a window that isn't a whole multiple of it with nearest sampling drops a different
+    // set of pixel rows each frame while the map glides, so detailed ground and sprites flicker; linear sampling keeps
+    // the picture steady.
+    private static bool ShownAtDrawnSize(Vector2 windowScale, int drawnScale) =>
+        Math.Abs(windowScale.X - drawnScale) < SameScaleTolerance
+        && Math.Abs(windowScale.Y - drawnScale) < SameScaleTolerance;
 
     private Node2D AddLayer()
     {
@@ -557,15 +598,30 @@ public partial class WorldView : Node2D
         var (column, row) = (tileIndex % WorldMap.Size, tileIndex / WorldMap.Size);
         ref readonly var tile = ref State.Map.Tiles[tileIndex];
         var environmentTint = MapSpriteRules.EnvironmentTint(tile, PlainInfravision);
-        Show(
-            floors,
+        var floorLook = new SpriteLook(
+            tile.Light,
+            environmentTint,
+            IsHighlighted(tileIndex, MapLayer.Floor),
+            areaFloors.Contains(tileIndex));
+        var floorSprite = MapSpriteRules.FloorSprite(tile, Session.MapFrames.TickCount);
+        Show(floors, tileIndex, floorSprite, floorLook);
+        var (ground, plainGround) = GroundAround(column, row);
+        var objectSprite = Session.MapFrames.ItemSprite(tileIndex);
+        ShowGround(
             tileIndex,
-            MapSpriteRules.FloorSprite(tile, Session.MapFrames.TickCount),
-            new SpriteLook(
-                tile.Light,
-                environmentTint,
-                IsHighlighted(tileIndex, MapLayer.Floor),
-                areaFloors.Contains(tileIndex)));
+            ground,
+            floorLook,
+            WallShade.Casts(
+                (MapFlags)tile.Flags,
+                objectSprite,
+                objectSprite == 0 ? 0 : Sprites.GetTexture(objectSprite)?.GetHeight() ?? 0));
+        Show(
+            scatter,
+            tileIndex,
+            objectSprite != 0 ? TreeShadows.KeyFor(objectSprite, Sprites.GetTexture(objectSprite))
+            : plainGround && GroundDetail ? GroundScatter.SpriteFor(GroundKinds.Of(floorSprite), tile.X, tile.Y)
+            : 0,
+            new SpriteLook(tile.Light, environmentTint, false, false));
         Show(
             objects,
             tileIndex,
@@ -596,6 +652,80 @@ public partial class WorldView : Node2D
                 TierOutline.OfCharacter(tile.Glow)));
         ShowShadow(tileIndex, character);
         return selected;
+    }
+
+    private GroundPicture? MakeGroundPicture()
+    {
+        // The bake goes inside the world canvas so Godot draws it before the canvas that shows it. As a sibling it
+        // could be drawn after, and the ground would trail the floor by a frame on every step.
+        var picture = new GroundPicture(worldCanvas, floorLayer, Sprites);
+        floorLayer.MoveChild(picture.Node, TileCount);
+        return picture;
+    }
+
+    private void CommitGround() => groundPicture?.Commit(State.Map.Tiles[0].X, State.Map.Tiles[0].Y);
+
+    // The ground id of a tile for the ground picture, and whether every floor around it is the same natural ground (only
+    // such tiles get tufts).
+    private (byte Ground, bool Plain) GroundAround(int column, int row)
+    {
+        var ground = GroundKinds.Settle(GroundIdAt(column, row), InPavedBlock(column, row));
+        var plain = GroundKinds.IsNatural(ground);
+        for (var stepY = -1; stepY <= 1 && plain; stepY++)
+        {
+            for (var stepX = -1; stepX <= 1 && plain; stepX++)
+            {
+                var (nearColumn, nearRow) = (column + stepX, row + stepY);
+                if (nearColumn is >= 0 and < WorldMap.Size && nearRow is >= 0 and < WorldMap.Size)
+                {
+                    var near = GroundKinds.IdOf(
+                        MapSpriteRules.FloorSprite(
+                            State.Map.Tiles[nearRow * WorldMap.Size + nearColumn],
+                            Session.MapFrames.TickCount));
+                    plain = near == ground || near == GroundKinds.NoFloor;
+                }
+            }
+        }
+
+        return (ground, plain);
+    }
+
+    private byte GroundIdAt(int column, int row) =>
+        column is >= 0 and < WorldMap.Size && row is >= 0 and < WorldMap.Size
+            ? GroundKinds.IdOf(
+                MapSpriteRules.FloorSprite(State.Map.Tiles[row * WorldMap.Size + column], Session.MapFrames.TickCount))
+            : GroundKinds.NoFloor;
+
+    private bool InPavedBlock(int column, int row)
+    {
+        bool Paved(int x, int y) => GroundIdAt(x, y) == GroundKinds.PavedFloor;
+        foreach (var (stepX, stepY) in (ReadOnlySpan<(int, int)>)[(1, 1), (1, -1), (-1, 1), (-1, -1)])
+        {
+            if (Paved(column + stepX, row) && Paved(column, row + stepY) && Paved(column + stepX, row + stepY))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void ShowGround(int tileIndex, byte ground, SpriteLook look, bool wallShade)
+    {
+        if (groundPicture == null)
+        {
+            return;
+        }
+
+        var lookBits = (byte)((int)look.Tint
+            | (look.Highlighted ? GroundPicture.HighlightBit : 0)
+            | (look.Selected ? GroundPicture.SelectedBit : 0));
+        groundPicture.SetTile(
+            tileIndex,
+            GroundDetail ? ground : GroundKinds.NoFloor,
+            SpriteLighting.Brightness(look.Light, WorldGamma),
+            lookBits,
+            GroundDetail && wallShade);
     }
 
     private void ShowShadow(int tileIndex, int characterSprite)
@@ -977,6 +1107,18 @@ public partial class WorldView : Node2D
         Refresh();
     }
 
+    private void StopGliding()
+    {
+        if (!glideRecorded)
+        {
+            return;
+        }
+
+        glide = new MovementGlide();
+        glideRecorded = false;
+        SnapToTicks();
+    }
+
     private void PlaceGlided()
     {
         var now = (long)Time.GetTicksMsec();
@@ -1023,7 +1165,12 @@ public partial class WorldView : Node2D
         if (layer.ShownSprites[tileIndex] != spriteNumber)
         {
             layer.ShownSprites[tileIndex] = spriteNumber;
-            var texture = spriteNumber == 0 ? null : Sprites.GetTexture(spriteNumber);
+            var texture = spriteNumber switch
+            {
+                0 => null,
+                < 0 => TreeShadows.Texture(spriteNumber),
+                _ => Sprites.GetTexture(spriteNumber),
+            };
             node.Texture = texture;
             node.Visible = texture != null;
             if (texture != null)
@@ -1055,7 +1202,11 @@ public partial class WorldView : Node2D
         node.Material = needsShader ? TintMaterial(look.Tint, look.Highlighted, look.Selected, look.Outline) : null;
     }
 
-    private ShaderMaterial TintMaterial(SpriteTint tint, bool highlighted, bool selected, int outline = TierOutline.None)
+    private ShaderMaterial TintMaterial(
+        SpriteTint tint,
+        bool highlighted,
+        bool selected,
+        int outline = TierOutline.None)
     {
         if (tintMaterials.TryGetValue((tint, highlighted, selected, outline), out var material))
         {

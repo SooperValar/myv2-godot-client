@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 namespace TheLastGate.State;
 
 // MyV2's Help window pages (the server's help.c): each comes as SV_HELP pieces, and a text longer than one packet
-// comes in parts that are joined.
+// comes in parts that are joined. An item row's pictures and stat lines come before its cells.
 public enum HelpPieceKind
 {
     Start = 0,
@@ -13,6 +14,8 @@ public enum HelpPieceKind
     Cell = 2,
     Line = 3,
     SubTab = 4,
+    Picture = 5,
+    Stat = 6,
     End = 255,
 }
 
@@ -45,7 +48,22 @@ public enum WeaponList
 
 public sealed record HelpHeading(string Text, bool RightAligned, float Width);
 
-public sealed record HelpRow(int Font, IReadOnlyList<string> Cells);
+public sealed record HelpPicture(int Sprite, string Caption, string Value);
+
+public sealed record HelpStat(string Label, string Value, int Font);
+
+public sealed record HelpRow(
+    int Font,
+    IReadOnlyList<string> Cells,
+    IReadOnlyList<HelpPicture> Pictures,
+    IReadOnlyList<HelpStat> Needs,
+    IReadOnlyList<HelpStat> Gives)
+{
+    public HelpRow(int font, IReadOnlyList<string> cells)
+        : this(font, cells, [], [], [])
+    {
+    }
+}
 
 public sealed record HelpLine(int Font, string Text);
 
@@ -66,11 +84,13 @@ public sealed class HelpPages
 
     // A heading's row is its column's width in tenths; 0 leaves the width to the client.
     private const float HeadingWidthUnits = 10f;
+    private const char FieldSeparator = '\t';
+    private const int GivesGroup = 1;
+    private readonly List<(string Text, bool Right, float Width)> headings = [];
+    private readonly List<(int Font, string Text)> lines = [];
 
     private readonly Dictionary<int, HelpPage> pages = [];
-    private readonly List<(string Text, bool Right, float Width)> headings = [];
-    private readonly List<(int Font, List<string> Cells)> rows = [];
-    private readonly List<(int Font, string Text)> lines = [];
+    private readonly List<IncomingRow> rows = [];
     private readonly List<(int Argument, string Name)> subTabs = [];
     private int incomingArgument;
 
@@ -98,19 +118,35 @@ public sealed class HelpPages
                 headings[column] = (Joined(headings[column].Text, part, text), font != 0, row / HeadingWidthUnits);
                 break;
             case HelpPieceKind.Cell:
-                while (rows.Count <= row)
-                {
-                    rows.Add((font, []));
-                }
-
-                var cells = rows[row].Cells;
+                var cells = Row(row).Cells;
                 while (cells.Count <= column)
                 {
                     cells.Add("");
                 }
 
                 cells[column] = Joined(cells[column], part, text);
-                rows[row] = (font, cells);
+                Row(row).Font = font;
+                break;
+            case HelpPieceKind.Picture:
+                var pictures = Row(row).Pictures;
+                while (pictures.Count <= column)
+                {
+                    pictures.Add("");
+                }
+
+                pictures[column] = Joined(pictures[column], part, text);
+                break;
+            case HelpPieceKind.Stat:
+                var stats = column == GivesGroup ? Row(row).Gives : Row(row).Needs;
+                if (part == 0)
+                {
+                    stats.Add((text, font));
+                }
+                else if (stats.Count > 0)
+                {
+                    stats[^1] = (stats[^1].Text + text, stats[^1].Font);
+                }
+
                 break;
             case HelpPieceKind.Line:
                 while (lines.Count <= row)
@@ -135,7 +171,7 @@ public sealed class HelpPages
                 pages[page] = new HelpPage(
                     incomingArgument,
                     headings.Select(heading => new HelpHeading(heading.Text, heading.Right, heading.Width)).ToArray(),
-                    rows.Select(shown => new HelpRow(shown.Font, shown.Cells.ToArray())).ToArray(),
+                    rows.Select(shown => shown.Finished()).ToArray(),
                     lines.Select(line => new HelpLine(line.Font, line.Text)).ToArray(),
                     subTabs.Select(subTab => new HelpSubTab(subTab.Argument, subTab.Name)).ToArray());
                 PageArrived?.Invoke((HelpPageNumber)page);
@@ -144,4 +180,56 @@ public sealed class HelpPages
     }
 
     private static string Joined(string before, int part, string text) => part == 0 ? text : before + text;
+
+    private IncomingRow Row(int row)
+    {
+        while (rows.Count <= row)
+        {
+            rows.Add(new IncomingRow());
+        }
+
+        return rows[row];
+    }
+
+    private static string[] Fields(string text, int count)
+    {
+        var fields = text.Split(FieldSeparator);
+        return Enumerable.Range(0, count).Select(index => index < fields.Length ? fields[index] : "").ToArray();
+    }
+
+    private sealed class IncomingRow
+    {
+        public int Font { get; set; }
+
+        public List<string> Cells { get; } = [];
+
+        public List<string> Pictures { get; } = [];
+
+        public List<(string Text, int Font)> Needs { get; } = [];
+
+        public List<(string Text, int Font)> Gives { get; } = [];
+
+        public HelpRow Finished() =>
+            new(
+                Font,
+                Cells.ToArray(),
+                Pictures.Where(picture => picture != "").Select(Picture).ToArray(),
+                Needs.Select(Stat).ToArray(),
+                Gives.Select(Stat).ToArray());
+
+        private static HelpPicture Picture(string text)
+        {
+            var fields = Fields(text, 3);
+            return new HelpPicture(
+                int.TryParse(fields[0], NumberStyles.None, CultureInfo.InvariantCulture, out var sprite) ? sprite : 0,
+                fields[1],
+                fields[2]);
+        }
+
+        private static HelpStat Stat((string Text, int Font) line)
+        {
+            var fields = Fields(line.Text, 2);
+            return new HelpStat(fields[0], fields[1], line.Font);
+        }
+    }
 }

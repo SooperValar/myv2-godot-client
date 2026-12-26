@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using Godot;
 using TheLastGate.Assets;
@@ -10,6 +11,7 @@ using TheLastGate.Characters;
 using TheLastGate.Config;
 using TheLastGate.Hud;
 using TheLastGate.Items;
+using TheLastGate.Macros;
 using TheLastGate.Map;
 using TheLastGate.Net;
 using TheLastGate.Planner;
@@ -22,6 +24,7 @@ namespace TheLastGate.Game;
 
 public partial class GameScreen : Control
 {
+    private const string ClassicFontName = "Classic";
     private const string LauncherScene = "res://Launcher/launcher.tscn";
     private const string SpriteProbeScene = "res://World/sprite_probe.tscn";
     private const long SpriteCacheBudgetBytes = 256L * 1024 * 1024;
@@ -37,9 +40,12 @@ public partial class GameScreen : Control
     private readonly Stopwatch sessionClock = Stopwatch.StartNew();
     private ServerConnection connection = null!;
     private ExploredMapKeeper? exploredMap;
+    private FontSets? fontSets;
     private HudView hudView = null!;
+    private bool itemTooltips;
     private ConnectionState lastConnectionState;
     private LoginHandoff login = null!;
+    private MacroKeeper? macroKeeper;
     private MapNotesKeeper? mapNotes;
     private bool newCharacterSaved;
     private PacketCounter? packetCounter;
@@ -117,6 +123,7 @@ public partial class GameScreen : Control
                     {
                         Timings.Recorder?.BeginTick();
                         processor.Process(payload);
+                        PrefetchItemInfo();
                         Timings.Recorder?.EndTick();
                         gameSession.SessionCurrencies.Observe(gameState.Player, sessionClock.Elapsed);
                         ticksPlayed++;
@@ -184,6 +191,8 @@ public partial class GameScreen : Control
         soundEffects.Volume = settings.SoundVolume;
         CursorShapes.Register(settings.CursorScale);
         gameState.ItemLooks.Enabled = settings.ItemTooltips;
+        itemTooltips = settings.ItemTooltips;
+        gameState.Clock.Enabled = settings.GameClock;
         gameSession.UseQueue.Enabled = settings.UseQueue;
         gameSession.GiveMore.Enabled = settings.GiveMore;
         pacer.Adaptive = settings.AdaptivePacing;
@@ -191,12 +200,28 @@ public partial class GameScreen : Control
         if (worldView != null)
         {
             worldView.GlideMovement = settings.GlideMovement;
+            worldView.GroundDetail = settings.DetailedGround;
             worldView.PickTileDrawnUnderMouse = settings.PickTileDrawnUnderMouse;
             worldView.WorldGamma = settings.WorldGamma;
             worldView.PlainInfravision = settings.AccessibilityOn.Contains(AccessibilityOption.PlainInfravision);
         }
 
+        ShowFonts(settings);
         ShowSwaps(settings);
+    }
+
+    private void ShowFonts(ClientSettings settings)
+    {
+        if (fontSets?.For(settings.FontId) is not { } fonts || fonts == hudView.Fonts)
+        {
+            return;
+        }
+
+        hudView.Fonts = fonts;
+        if (worldView != null)
+        {
+            worldView.Fonts = fonts;
+        }
     }
 
     private void ShowSwaps(ClientSettings settings)
@@ -209,6 +234,15 @@ public partial class GameScreen : Control
         shownAccessibility = [.. settings.AccessibilityOn];
         sprites.Swaps = AccessibilityOptions.SpritesFor(shownAccessibility);
         worldView?.RedrawSprites();
+    }
+
+    // Tooltips read the same cache with Godot's clock, so the fetch times have to come from it too.
+    private void PrefetchItemInfo()
+    {
+        if (itemTooltips)
+        {
+            gameState.ItemInfo.Prefetch(gameState.Player, (long)Time.GetTicksMsec());
+        }
     }
 
     private static long NowMilliseconds() => Stopwatch.GetTimestamp() * 1000 / Stopwatch.Frequency;
@@ -236,9 +270,10 @@ public partial class GameScreen : Control
             return;
         }
 
-        var fonts = new ClassicFonts(sprites);
         var characterSettings = login.Record.Settings();
         var clientSettings = ClientSettings.Load();
+        fontSets = new FontSets(FontSets.ReadCatalogue(DataPaths.Root()), DataPaths.Root());
+        var fonts = fontSets.For(clientSettings.FontId);
         worldView = new WorldView
         {
             State = gameState,
@@ -249,6 +284,7 @@ public partial class GameScreen : Control
             PlayClick = soundEffects.PlayClick,
             PickTileDrawnUnderMouse = clientSettings.PickTileDrawnUnderMouse,
             GlideMovement = clientSettings.GlideMovement,
+            GroundDetail = clientSettings.DetailedGround,
             WorldGamma = clientSettings.WorldGamma,
             PlainInfravision = clientSettings.AccessibilityOn.Contains(AccessibilityOption.PlainInfravision),
             ShowShadows = clientSettings.Shadows,
@@ -260,11 +296,15 @@ public partial class GameScreen : Control
         AddChild(worldView);
         MoveChild(worldView, WorldViewIndex);
         ShowSwaps(clientSettings);
-        hudView.DarkMode = clientSettings.DarkMode;
         hudView.Sprites = sprites;
         hudView.Settings = characterSettings;
         hudView.ClientSettings = clientSettings;
         hudView.PlannerChoices = new PlannerChoicesKeeper(() => login.Record.Key.UserNumber);
+        hudView.FontChoices =
+        [
+            new FontOption(FontChoice.ClassicId, ClassicFontName),
+            .. fontSets.Available.Select(entry => new FontOption(entry.Id, entry.Name)),
+        ];
         hudView.ClientSettingsChanged += () => ApplyClientSettings(clientSettings);
         hudView.SettingsChanged += () => ApplyCharacterSettings(characterSettings);
         hudView.PlayClick = soundEffects.PlayClick;
@@ -274,6 +314,8 @@ public partial class GameScreen : Control
         hudView.NotesSetAsideFile = mapNotes is { WasSetAside: true } ? mapNotes.FileName : null;
         hudView.MapNotes = mapNotes?.Notes;
         hudView.SaveMapNotes = mapNotes == null ? null : mapNotes.Save;
+        macroKeeper = new MacroKeeper(login.Server);
+        hudView.Macros = new CharacterMacros(macroKeeper.Lines, () => login.Record.Key.Name, macroKeeper.Save);
         hudView.Show(gameState, gameSession, fonts, Counted("Player", SendAction));
         if (Timings.Recorder != null && packetCounter != null)
         {
@@ -285,6 +327,7 @@ public partial class GameScreen : Control
         // MyV2 answers item looks in chat and has no #buffs command; its own SV_ITEMINFO and SV_SPELLTIME replace both.
         gameState.ItemInfo.Send = Counted("ItemInfo", connection.SendCommand);
         gameState.ItemLooks.Enabled = clientSettings.ItemTooltips;
+        itemTooltips = clientSettings.ItemTooltips;
         gameSession.UseQueue.Enabled = clientSettings.UseQueue;
 
         // A queued use has already clicked when it was queued.
@@ -296,6 +339,15 @@ public partial class GameScreen : Control
         gameState.TickReports.Send = Counted("TickReports", connection.SendCommand);
         gameState.NameRequests.Send = Counted("NameRequests", connection.SendCommand);
         gameSession.AutoWalk.Send = Counted("AutoWalk", connection.SendCommand);
+        var sendClock = Counted("GameClock", connection.SendCommand);
+        gameState.Clock.Say = text =>
+        {
+            foreach (var packet in ChatPackets.Say(text))
+            {
+                sendClock(packet);
+            }
+        };
+        gameState.Clock.Enabled = clientSettings.GameClock;
         screenGamma = new ScreenGammaLayer();
         AddChild(screenGamma);
         screenGamma.ShowGamma(clientSettings.ScreenGamma);

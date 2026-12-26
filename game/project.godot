@@ -23,6 +23,7 @@ buses/default_bus_layout="uid://cxpbqj7e2h0f"
 
 [autoload]
 
+WindowSizeKeeper="*res://Config/WindowSizeKeeper.cs"
 MCPRuntimeServer="*res://addons/godot_mcp_toolkit/runtime/mcp_runtime_server.gd"
 
 [display]
@@ -43,6 +44,7 @@ enabled=PackedStringArray("res://addons/godot_mcp_toolkit/plugin.cfg")
 [gui]
 
 timers/tooltip_delay_sec=0.3
+theme/custom="res://themes/HudTextTheme.tres"
 
 [input]
 
@@ -291,6 +293,46 @@ gc_transfer_hotkey={
 "events": []
 }
 gc_attack_hotkey={
+"deadzone": 0.2,
+"events": []
+}
+macro_1={
+"deadzone": 0.2,
+"events": []
+}
+macro_2={
+"deadzone": 0.2,
+"events": []
+}
+macro_3={
+"deadzone": 0.2,
+"events": []
+}
+macro_4={
+"deadzone": 0.2,
+"events": []
+}
+macro_5={
+"deadzone": 0.2,
+"events": []
+}
+macro_6={
+"deadzone": 0.2,
+"events": []
+}
+macro_7={
+"deadzone": 0.2,
+"events": []
+}
+macro_8={
+"deadzone": 0.2,
+"events": []
+}
+macro_9={
+"deadzone": 0.2,
+"events": []
+}
+macro_10={
 "deadzone": 0.2,
 "events": []
 }

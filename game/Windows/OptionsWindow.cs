@@ -15,6 +15,7 @@ public enum OptionsTab
     General,
     Audio,
     Keybinds,
+    Macros,
     Display,
 }
 
@@ -110,6 +111,7 @@ public sealed class OptionsWindow
         OptionsTab.General => "General options have",
         OptionsTab.Audio => "Audio settings have",
         OptionsTab.Keybinds => "Keybinds have",
+        OptionsTab.Macros => "Macros have",
         OptionsTab.Display => "Display settings have",
         _ => throw new UnreachableException(),
     };

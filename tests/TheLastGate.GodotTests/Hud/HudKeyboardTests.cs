@@ -2,6 +2,7 @@ using GdUnit4;
 using Godot;
 using TheLastGate.Assets;
 using TheLastGate.Game;
+using TheLastGate.GodotTests.Game;
 using TheLastGate.Hotkeys;
 using TheLastGate.Hud;
 using TheLastGate.Net;
@@ -30,7 +31,7 @@ public class HudKeyboardTests
 
     private static SceneTree Tree => (SceneTree)Engine.GetMainLoop();
 
-    private ChatLine Line => hud.GetNode<ChatLine>("%ChatLine");
+    private ChatLine Line => hud.GetNode<ChatView>("%Chat").Line;
 
     private bool ResetSent => sentPackets.Any(packet => packet.SequenceEqual(ResetPacket));
 
@@ -46,7 +47,7 @@ public class HudKeyboardTests
         sentLines.Clear();
         hud = GD.Load<PackedScene>("res://Hud/hud_view.tscn").Instantiate<HudView>();
         Tree.Root.AddChild(hud);
-        hud.Show(state, session, new ClassicFonts(sprites), sentPackets.Add);
+        hud.Show(state, session, new ClassicFonts(), sentPackets.Add);
         Line.LineSent += sentLines.Add;
         await Frames(2);
     }
@@ -411,6 +412,68 @@ public class HudKeyboardTests
     }
 
     [TestCase]
+    public async Task EscapeClosesTheHelpWindow_AndSendsNoReset()
+    {
+        var help = hud.GetChildren().OfType<HelpWindowView>().Single();
+        help.Visible = true;
+
+        Keyboard.Press(Key.Escape);
+        await Frames(1);
+
+        AssertThat(help.Visible).IsFalse();
+        AssertThat(ResetSent).IsFalse();
+    }
+
+    [TestCase]
+    public async Task Escape_ClosesOnlyTheFrontWindow()
+    {
+        Line.EnterToTalk = false;
+        Keyboard.Press(Key.F9);
+        var help = hud.GetChildren().OfType<HelpWindowView>().Single();
+        help.Visible = true;
+        await Frames(1);
+
+        Keyboard.Press(Key.Escape);
+        await Frames(1);
+
+        AssertThat(help.Visible).IsFalse();
+        AssertThat(session.OptionsWindow.IsOpen).IsTrue();
+
+        Keyboard.Press(Key.Escape);
+        await Frames(1);
+
+        AssertThat(session.OptionsWindow.IsOpen).IsFalse();
+        AssertThat(ResetSent).IsFalse();
+    }
+
+    [TestCase]
+    public async Task Escape_OnTheShop_StartsThePause()
+    {
+        new TickProcessor(state).Process(TestCommand.Payload(ShopTicks.OpenAShop()));
+        hud.Refresh(0);
+        await Frames(1);
+
+        Keyboard.Press(Key.Escape);
+        await Frames(1);
+
+        AssertThat(state.OpenShop).IsNull();
+        AssertThat(session.Pause.Active).IsTrue();
+        AssertThat(ResetSent).IsFalse();
+    }
+
+    [TestCase]
+    public void EveryWindow_ClosesOnEscape()
+    {
+        var windows = hud.GetChildren()
+            .Where(child => child.GetType().Name.EndsWith("WindowView"))
+            .ToList();
+
+        AssertThat(windows.Count).IsGreater(10);
+        AssertThat(windows.Where(window => !hud.ClosesOnEscape(window)).Select(window => window.Name.ToString()))
+            .IsEmpty();
+    }
+
+    [TestCase]
     public async Task WithEnterToTalkOff_EscapeWithNoWindowOpenResets()
     {
         Line.EnterToTalk = false;
@@ -612,5 +675,5 @@ public class HudKeyboardTests
     }
 
     private VScrollBar LogScrollBar() =>
-        hud.GetNode<ChatLog>("%ChatLog").GetNode<RichTextLabel>("Text").GetVScrollBar();
+        hud.GetNode<ChatView>("%Chat").Log.GetNode<RichTextLabel>("Text").GetVScrollBar();
 }

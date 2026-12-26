@@ -6,18 +6,18 @@ public class RanksTests
 {
     [Theory]
     [InlineData(0, "Private")]
-    [InlineData(249, "Private")]
-    [InlineData(250, "Private First Class")]
-    [InlineData(1750, "Lance Corporal")]
-    [InlineData(750749, "Sergeant Major")]
-    [InlineData(750750, "Second Lieutenant")]
-    [InlineData(44274999, "Field Marshal")]
-    [InlineData(44275000, "Knight")]
-    [InlineData(118754999, "Marquess")]
-    [InlineData(118755000, "Warlord")]
+    [InlineData(49, "Private")]
+    [InlineData(50, "Private First Class")]
+    [InlineData(850, "Lance Corporal")]
+    [InlineData(766649, "Sergeant Major")]
+    [InlineData(766650, "Second Lieutenant")]
+    [InlineData(36133299, "Field Marshal")]
+    [InlineData(36133300, "Knight")]
+    [InlineData(80977099, "Earl")]
+    [InlineData(80977100, "Warlord")]
     [InlineData(int.MaxValue, "Warlord")]
     [InlineData(-1, "Private")]
-    public void Name_IsTheRankForTheTotalPoints(int points, string name)
+    public void Name_IsTheMyV2RankForTheTotalPoints(int points, string name)
     {
         Assert.Equal(name, Ranks.Name(points));
     }
@@ -25,10 +25,10 @@ public class RanksTests
     [Theory]
     [InlineData(-1, 0)]
     [InlineData(0, 0)]
-    [InlineData(250, 1)]
-    [InlineData(118754999, 23)]
-    [InlineData(118755000, 24)]
-    [InlineData(int.MaxValue, 24)]
+    [InlineData(50, 1)]
+    [InlineData(80977099, 22)]
+    [InlineData(80977100, 23)]
+    [InlineData(int.MaxValue, 23)]
     public void Number_CountsTheRanksPassed(int points, int number)
     {
         Assert.Equal(number, Ranks.Number(points));
@@ -36,12 +36,12 @@ public class RanksTests
 
     [Theory]
     [InlineData(0, 0)]
-    [InlineData(125, 0.5)]
-    [InlineData(250, 0)]
-    [InlineData(1000, 0.5)]
-    [InlineData(94185000, 0)]
-    [InlineData(106470000, 0.5)]
-    [InlineData(118755000, 1)]
+    [InlineData(25, 0.5)]
+    [InlineData(50, 0)]
+    [InlineData(450, 0.5)]
+    [InlineData(63000600, 0)]
+    [InlineData(71988850, 0.5)]
+    [InlineData(80977100, 1)]
     [InlineData(int.MaxValue, 1)]
     public void Progress_IsHowFarThePointsAreFromThisRankToTheNext(int points, double progress)
     {

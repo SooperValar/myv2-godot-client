@@ -11,4 +11,6 @@ public static class DataLayout
     public const string BmpDataFile = "bmplib.dat";
     public const string PngIndexFile = "pnglib.idx";
     public const string PngDataFile = "pnglib.dat";
+    public const string Fonts = "fonts";
+    public const string FontCatalogueFile = "fonts.json";
 }

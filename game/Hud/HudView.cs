@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
@@ -14,7 +13,14 @@ using TheLastGate.Cursors;
 using TheLastGate.Game;
 using TheLastGate.Hotbar;
 using TheLastGate.Hotkeys;
+using TheLastGate.Hud.Depot;
+using TheLastGate.Hud.Shop;
+using TheLastGate.Hud.SkillTree;
+using TheLastGate.Hud.Smith;
+using TheLastGate.Hud.TextWindow;
+using TheLastGate.Hud.Waypoints;
 using TheLastGate.Items;
+using TheLastGate.Macros;
 using TheLastGate.Map;
 using TheLastGate.Net;
 using TheLastGate.Notes;
@@ -30,13 +36,8 @@ namespace TheLastGate.Hud;
 [Tool]
 public partial class HudView : Control
 {
-    private const long EditorCacheBudgetBytes = 64L * 1024 * 1024;
     private const int ReservedSlot = 4;
     private const int MaximumSlot = 5;
-    private const string StrongholdName = "Stronghold";
-    private const string CasinoName = "Casino";
-    private const string ContractName = "Contract";
-    private const string TrashCanName = "TrashCan";
     private const string ItemTooltipBinding = "item_tooltip_hotkey";
     private const string WorldMapWindowScenePath = "res://Map/world_map_window.tscn";
     private const string PlannerWindowScenePath = "res://Planner/planner_window.tscn";
@@ -52,11 +53,6 @@ public partial class HudView : Control
     private const int HitScoreMeta = 5;
     private const int ParryScoreMeta = 6;
 
-    private const int ExpandedQuickStatsPicture = 2;
-    private const int CompactQuickStatsPicture = 3;
-    private const int DarkPictureOffset = 10000;
-    private const float ExperienceBarTop = 71;
-    private const float HiddenQuickStatsRows = 28;
     private static readonly Vector2 HeldItemOffset = new(16, 16);
 
     private static readonly (string Button, Func<TextWindows, TextWindowAction> Click)[] TextWindowButtons =
@@ -70,21 +66,21 @@ public partial class HudView : Control
     private static readonly Vector2 OffScreen = new(-1, -1);
 
     private readonly DepotPage depotPage = new();
-    private readonly GravePage gravePage = new();
+    private readonly Dictionary<Node, Func<bool>> escapeActions = [];
     private readonly ExitSequence exit = new();
-    private readonly TrashButton trashButton = new();
-    private readonly TrashWatch trashWatch = new();
     private readonly FocusCache focusCache = new(search => Task.Run(search));
+    private readonly GravePage gravePage = new();
     private readonly LookPanel lookPanel = new();
     private readonly byte[] minimapPixels = new byte[MinimapView.Pixels * MinimapView.Pixels * 4];
     private readonly MinimapView minimapView = new();
     private readonly SkillShortcut skillShortcut = new();
+    private readonly TrashButton trashButton = new();
+    private readonly TrashWatch trashWatch = new();
     private ClientSettings? clientSettings;
 
-    private bool darkMode;
-    private SpriteLoader? editorSprites;
     private IFontSet? fonts;
     private GameSession? gameSession;
+    private HelpWindowView? helpWindow;
     private int? hoveredShopCell;
     private (ClickArea Area, Func<MouseCursor> Cursor)? hoveredSlot;
     private bool itemTooltipsShown = true;
@@ -100,23 +96,11 @@ public partial class HudView : Control
     private int selectedCharacter;
     private Action<byte[]> sendCommand = _ => { };
     private SessionStatsWindowView? sessionStatsWindow;
-    private HelpWindowView? helpWindow;
     private SpriteLoader? sprites;
     private StatPlan statPlan = new();
     private GameState? state;
     private TimingsView? timingsView;
     private WorldMapWindowView? worldMapWindow;
-
-    [Export]
-    public bool DarkMode
-    {
-        get => darkMode;
-        set
-        {
-            darkMode = value;
-            ShowContext();
-        }
-    }
 
     public SpriteLoader? Sprites
     {
@@ -142,13 +126,22 @@ public partial class HudView : Control
 
     public PlannerChoicesKeeper? PlannerChoices { get; set; }
 
+    public CharacterMacros? Macros { get; set; }
+
+    public IReadOnlyList<FontOption> FontChoices { get; set; } = [];
+
     public IFontSet? Fonts
     {
         get => fonts;
         set
         {
             fonts = value;
-            ApplyWindowFonts(this);
+            if (value != null && !Engine.IsEditorHint())
+            {
+                HudTextTheme.Apply(HudTextTheme.Load(), value);
+                GetNodeOrNull<ChatView>("%Chat")?.Log.ShowFonts(value);
+            }
+
             ShowContext();
         }
     }
@@ -181,7 +174,7 @@ public partial class HudView : Control
 
     private bool HoldingItem => Player.HeldItem.Sprite != 0;
 
-    private HudContext Context => new(fonts, sprites, clientSettings, darkMode);
+    private HudContext Context => new(fonts, sprites, clientSettings);
 
     // Each slot says it is hovered through its own mouse signals, so the HUD never works it out from the tree.
     private void WatchCursor(ClickArea area, Func<MouseCursor> cursor)
@@ -215,10 +208,11 @@ public partial class HudView : Control
         gameSession = shownSession;
         statPlan = shownSession.StatPlan;
         sendCommand = sendToServer;
+        var equipment = GetNode<EquipmentView>("%Equipment");
         for (var slot = WornSlot.Head; slot <= WornSlot.SecondCharm; slot++)
         {
             var clickedSlot = slot;
-            var wornView = GetNode<ItemSlotView>("%" + slot);
+            var wornView = equipment.Slot(slot);
             wornView.Released += button => ClickWorn(clickedSlot, button);
             wornView.TooltipRequest = () => WornTooltip(clickedSlot);
             wornView.MouseEntered += () => state?.ItemLooks.Prefer(ItemSlotKind.Worn, (int)clickedSlot);
@@ -231,39 +225,36 @@ public partial class HudView : Control
                     HeldKeys.Current()));
         }
 
-        var trashCan = GetNode<ClickArea>("%" + TrashCanName);
+        var moneyButtons = GetNode<MoneyButtonsView>("%MoneyButtons");
+        var trashCan = moneyButtons.TrashCan;
         trashCan.Released += ClickTrashCan;
         WatchCursor(trashCan, () => TrashCan.Cursor(HoldingItem));
-        foreach (var node in GetNode("%OptionButtons").GetChildren())
+        foreach (var optionButton in GetNode<QuickOptionsView>("%OptionButtons").Buttons)
         {
-            var optionButton = (OptionButtonView)node;
             optionButton.Released += button => ClickOption(optionButton.Kind, button);
         }
 
-        foreach (var node in GetNode("%MoneyButtons").GetChildren())
+        foreach (var moneyButton in moneyButtons.Buttons)
         {
-            var moneyButton = (MoneyButton)node;
             moneyButton.Released += button => ClickMoney(moneyButton.Silver, button);
         }
 
-        foreach (var node in GetNode("%StatRows").GetChildren().Concat(GetNode("%SkillRows").GetChildren()))
+        var skillList = GetNode<SkillList>("%Skills");
+        foreach (var row in GetNode<AttributesView>("%Attributes").Rows.Concat(skillList.Rows))
         {
-            var row = (StatRow)node;
-            row.GetNode<ClickArea>("NameArea").Released += button => ClickStatName(row, button);
-            row.GetNode<ClickArea>("RaiseArea").Released += button => ClickStat(row, true, button);
-            row.GetNode<ClickArea>("LowerArea").Released += button => ClickStat(row, false, button);
+            row.NameArea.Released += button => ClickStatName(row, button);
+            row.RaiseArea.Released += button => ClickStat(row, true, button);
+            row.LowerArea.Released += button => ClickStat(row, false, button);
         }
 
-        foreach (var node in GetNode("%StatModeButtons").GetChildren())
+        foreach (var modeButton in GetNode<StatModeButtonsView>("%StatModeButtons").Buttons)
         {
-            var modeButton = (StatModeButton)node;
             modeButton.Released += button => ClickStatMode(modeButton.Mode, button);
         }
 
-        GetNode<ClickArea>("%UpdateButton").Released += ClickUpdate;
-        foreach (var node in GetNode("%Hotbar").GetChildren())
+        skillList.UpdateButton.Released += ClickUpdate;
+        foreach (var hotbarButton in GetNode<HotbarView>("%Hotbar").Buttons)
         {
-            var hotbarButton = (HotbarButtonView)node;
             hotbarButton.Released += button => ClickHotbar(hotbarButton.Slot, button);
         }
 
@@ -272,7 +263,7 @@ public partial class HudView : Control
         for (var cell = 0; cell < InventoryScroll.VisibleSlots; cell++)
         {
             var clickedCell = cell;
-            var cellView = inventory.GetChild<ItemSlotView>(cell);
+            var cellView = inventory.Slot(cell);
             cellView.TooltipRequest = () => InventoryTooltip(inventory.SlotShownIn(clickedCell));
             cellView.MouseEntered += () =>
                 state?.ItemLooks.Prefer(ItemSlotKind.Inventory, inventory.SlotShownIn(clickedCell));
@@ -290,18 +281,18 @@ public partial class HudView : Control
 
         state.LookShown += ShowLook;
         Fonts = fontSet;
-        GetNode<ChatLog>("%ChatLog").Show(state.Chat, fontSet);
-        var chatLine = GetNode<ChatLine>("%ChatLine");
+        GetNode<ChatView>("%Chat").Log.Show(state.Chat, fontSet);
+        var chatLine = GetNode<ChatView>("%Chat").Line;
         chatLine.LineSent += SendChatLine;
         chatLine.EscapePressed += PressEscape;
         var shopWindow = GetNode<ShopWindowView>("%ShopWindow");
-        shopWindow.GetNode<ClickArea>("CloseButton").Released += ClickCloseShop;
-        shopWindow.GetNode<ClickArea>("TrashButton").Released += ClickTrashButton;
-        shopWindow.GetNode<ClickArea>("PageButton").Released += ClickGravePageButton;
-        foreach (var node in shopWindow.GetNode("Grid").GetChildren())
+        shopWindow.CloseButton.Released += ClickCloseShop;
+        shopWindow.TrashButton.Released += ClickTrashButton;
+        shopWindow.PageButton.Released += ClickGravePageButton;
+        for (var cellNumber = 0; cellNumber < ShopClicks.Cells; cellNumber++)
         {
-            var shopCell = (ItemSlotView)node;
-            var cell = shopCell.GetIndex();
+            var cell = cellNumber;
+            var shopCell = shopWindow.Cell(cell);
             shopCell.Released += button => ClickShop(cell, button);
             shopCell.TooltipRequest = () => ShopTooltip(ShopSlot(cell));
             shopCell.MouseEntered += () => hoveredShopCell = cell;
@@ -310,12 +301,12 @@ public partial class HudView : Control
         }
 
         var depotWindow = GetNode<DepotWindowView>("%DepotWindow");
-        depotWindow.GetNode<ClickArea>("CloseButton").Released += ClickCloseShop;
-        depotWindow.GetNode<Control>("Blocker").GuiInput += ScrollDepot;
-        foreach (var node in depotWindow.GetNode("Blocker/Grid").GetChildren())
+        depotWindow.CloseButton.Released += ClickCloseShop;
+        depotWindow.WheelArea.GuiInput += ScrollDepot;
+        for (var cellNumber = 0; cellNumber < DepotClicks.Cells; cellNumber++)
         {
-            var depotCell = (ItemSlotView)node;
-            var cell = depotCell.GetIndex();
+            var cell = cellNumber;
+            var depotCell = depotWindow.Cell(cell);
             depotCell.Released += button => ClickDepot(cell, button);
             WatchCursor(
                 depotCell,
@@ -325,38 +316,37 @@ public partial class HudView : Control
         for (var page = 0; page < DepotPackets.Pages; page++)
         {
             var shownPage = page;
-            var pageButton = depotWindow.GetNode<ClickArea>($"Blocker/PageButton{page}");
-            pageButton.Released += button => ClickDepotPage(shownPage, button);
+            depotWindow.PageButton(page).Released += button => ClickDepotPage(shownPage, button);
         }
 
         var smithWindow = GetNode<SmithWindowView>("%SmithWindow");
-        smithWindow.GetNode<ClickArea>("CloseButton").Released += ClickCloseShop;
-        foreach (var (node, slot) in SmithWindowView.ItemSlots)
+        smithWindow.CloseButton.Released += ClickCloseShop;
+        for (var slotNumber = 0; slotNumber < SmithClicks.Slots; slotNumber++)
         {
-            smithWindow.GetNode<ItemSlotView>(node).Released += button => ClickSmithItem(slot, button);
+            var slot = slotNumber;
+            smithWindow.Slot(slot).Released += button => ClickSmithItem(slot, button);
         }
 
         for (var number = SmithClicks.FirstButton; number <= SmithClicks.LastButton; number++)
         {
             var buttonNumber = number;
-            var smithButton = smithWindow.GetNode<ClickArea>($"Button{number}");
-            smithButton.Released += button => ClickSmithButton(buttonNumber, button);
+            smithWindow.Button(number).Released += button => ClickSmithButton(buttonNumber, button);
         }
 
         var waypointWindow = GetNode<WaypointWindowView>("%WaypointWindow");
-        waypointWindow.GetNode<ClickArea>("CloseButton").Released += ClickCloseWaypoints;
+        waypointWindow.CloseButton.Released += ClickCloseWaypoints;
         waypointWindow.ScrollBar.ValueChanged += DragWaypoints;
-        waypointWindow.GetNode<Control>("Blocker").GuiInput += ScrollWaypoints;
+        waypointWindow.WheelArea.GuiInput += ScrollWaypoints;
         waypointWindow.SelectedChosen += ChooseSelectedWaypoint;
         waypointWindow.CloseAsked += () => ClickCloseWaypoints(MapButton.Left);
         for (var row = 0; row < WaypointWindow.VisibleRows; row++)
         {
             var shownRow = row;
-            ((ClickArea)waypointWindow.Row(row)).Released += button => ClickWaypoint(shownRow, button);
+            waypointWindow.Row(row).Released += button => ClickWaypoint(shownRow, button);
         }
 
         var skillTreeWindow = GetNode<SkillTreeWindowView>("%SkillTreeWindow");
-        skillTreeWindow.GetNode<ClickArea>("CloseButton").Released += ClickCloseSkillTree;
+        skillTreeWindow.CloseButton.Released += ClickCloseSkillTree;
         for (var node = 0; node < SkillTrees.Nodes; node++)
         {
             var shownNode = node;
@@ -364,12 +354,13 @@ public partial class HudView : Control
         }
 
         GetNode<ClickArea>("%TreeButton").Released += ClickTreeButton;
-        var minimap = GetNode<ClickArea>("%Minimap");
+        var minimapPanel = GetNode<MinimapPanelView>("%MinimapPanel");
+        var minimap = minimapPanel.Map;
         minimap.Released += button => ClickMinimap(MinimapButton.Map, button);
         minimap.GuiInput += ScrollMinimap;
         minimap.TooltipFor = MinimapPinName;
-        GetNode<ClickArea>("%MinimapZoomIn").Released += button => ClickMinimap(MinimapButton.ZoomIn, button);
-        GetNode<ClickArea>("%MinimapZoomOut").Released += button => ClickMinimap(MinimapButton.ZoomOut, button);
+        minimapPanel.ZoomIn.Released += button => ClickMinimap(MinimapButton.ZoomIn, button);
+        minimapPanel.ZoomOut.Released += button => ClickMinimap(MinimapButton.ZoomOut, button);
         worldMapWindow = GD.Load<PackedScene>(WorldMapWindowScenePath).Instantiate<WorldMapWindowView>();
         AddChild(worldMapWindow);
         worldMapWindow.NotesChanged += MapNotesChanged;
@@ -397,7 +388,8 @@ public partial class HudView : Control
         AddChild(helpWindow);
         helpWindow.ClosePressed += () => helpWindow.Visible = false;
         helpWindow.PageRequested += (page, argument) => sendCommand(HelpPackets.For(page, argument));
-        GetNode<ClickArea>("%PlannerButton").Released += ClickPlannerButton;
+        AddEscapeActions();
+        GetNode<SkillList>("%Skills").PlannerButton.Released += ClickPlannerButton;
         var optionsWindow = GetNode<OptionsWindowView>("%OptionsWindow");
         optionsWindow.TabChosen += ChooseOptionsTab;
         optionsWindow.CloseChosen += CloseOptions;
@@ -434,12 +426,22 @@ public partial class HudView : Control
             if (line != null)
             {
                 ClientSettings?.Reset(window.Tab);
+                if (window.Tab == OptionsTab.Macros)
+                {
+                    Macros?.Clear();
+                }
             }
 
             return line;
         });
         optionsWindow.ScreenGammaChanged += gamma => ChangeClientSettings(settings => settings.ScreenGamma = gamma);
         optionsWindow.WorldGammaChanged += gamma => ChangeClientSettings(settings => settings.WorldGamma = gamma);
+        optionsWindow.FontChosen += id => ChangeClientSettings(settings => settings.FontId = id);
+        optionsWindow.MacroTextChanged += (slot, text) =>
+        {
+            Macros?.Set(slot, text);
+            ShowOptions();
+        };
         optionsWindow.BackgroundOpacityChanged += (window, opacity) =>
             ChangeClientSettings(settings => settings.BackgroundOpacity[window] = opacity);
         optionsWindow.AccessibilityChanged += (option, isOn) => ChangeClientSettings(settings =>
@@ -457,7 +459,7 @@ public partial class HudView : Control
         var textWindows = GetNode<TextWindowView>("%TextWindows");
         foreach (var (buttonName, click) in TextWindowButtons)
         {
-            textWindows.GetNode<ClickArea>(buttonName).Released += button => ClickTextWindow(button, click);
+            textWindows.Button(buttonName).Released += button => ClickTextWindow(button, click);
         }
 
         chatLine.GrabFocus();
@@ -475,14 +477,13 @@ public partial class HudView : Control
         }
 
         var player = state.Player;
-        ShowPool("HitPoints", player.ActiveHitPoints, player.HitPoints[MaximumSlot]);
-        ShowPool("Endurance", player.ActiveEndurance, player.Endurance[MaximumSlot]);
-        ShowPool("Mana", player.ActiveMana, player.Mana[MaximumSlot]);
-        SetText("Money", Currencies.MoneyText(player.Gold));
-        ShowPoints("Stronghold", StrongholdName, player.BlackStrongholdPoints);
-        ShowPoints("Casino", CasinoName, player.Tokens);
-        ShowPoints("Contract", ContractName, player.OsirisPoints);
-        SetText("Location", ZoneText.Fitted(player.Location));
+        var pools = GetNode<PoolsView>("%Pools");
+        pools.ShowPool("HitPoints", player.ActiveHitPoints, player.HitPoints[MaximumSlot]);
+        pools.ShowPool("Endurance", player.ActiveEndurance, player.Endurance[MaximumSlot]);
+        pools.ShowPool("Mana", player.ActiveMana, player.Mana[MaximumSlot]);
+        GetNode<CurrenciesView>("%Currencies").Show(player);
+        GetNode<MinimapPanelView>("%MinimapPanel").ShowLocation(ZoneText.Fitted(player.Location));
+        ShowGameClock();
         if (gameSession.TextWindows.AnyOpen || gameSession.WaypointWindow.IsOpen
             || gameSession.SkillTreeWindow.Open != null
             || state.OpenShop != null)
@@ -508,15 +509,13 @@ public partial class HudView : Control
             ShowPortrait(player, gameSession.MapFrames.CharacterSprite(WorldMap.PlayerTile));
         }
 
-        foreach (var node in GetNode("%OptionButtons").GetChildren())
+        foreach (var optionButton in GetNode<QuickOptionsView>("%OptionButtons").Buttons)
         {
-            var optionButton = (OptionButtonView)node;
             optionButton.ShowMarked(OptionButtons.IsMarked(optionButton.Kind, Settings, player.Mode));
         }
 
-        foreach (var node in GetNode("%Hotbar").GetChildren())
+        foreach (var hotbarButton in GetNode<HotbarView>("%Hotbar").Buttons)
         {
-            var hotbarButton = (HotbarButtonView)node;
             var slot = hotbarButton.Slot;
             hotbarButton.ShowName(HotbarButtons.Name(Settings.HotbarActions[slot], Settings.HotbarNames[slot]));
             hotbarButton.ShowKey();
@@ -529,8 +528,9 @@ public partial class HudView : Control
         ShowWorldMap();
         ShowPlanner();
         var buffIcons = BuffIcons.For(player.Buffs, state.BuffTimers);
-        GetNode<BuffIconsView>("%Buffs").Show(buffIcons.Buffs);
-        GetNode<BuffIconsView>("%Debuffs").Show(buffIcons.Debuffs);
+        var character = GetNode<CharacterView>("%Character");
+        character.Buffs.Show(buffIcons.Buffs);
+        character.Debuffs.Show(buffIcons.Debuffs);
     }
 
     public override void _Input(InputEvent inputEvent)
@@ -566,7 +566,7 @@ public partial class HudView : Control
             return;
         }
 
-        var chatLine = GetNode<ChatLine>("%ChatLine");
+        var chatLine = GetNode<ChatView>("%Chat").Line;
         var handled = chatLine.RunsHotkeys && RunBoundHotkey(key);
         if (!chatLine.TakesTyping && ChatKeyFor(key.Keycode) is { } chatKey)
         {
@@ -583,7 +583,7 @@ public partial class HudView : Control
 
         if (LogPagesFor(key.Keycode) is { } pages)
         {
-            GetNode<ChatLog>("%ChatLog").ScrollPages(pages);
+            GetNode<ChatView>("%Chat").Log.ScrollPages(pages);
             handled = true;
         }
 
@@ -666,59 +666,19 @@ public partial class HudView : Control
     public override void _EnterTree()
     {
         GetTree().NodeAdded += ShowContextToNewNode;
-        if (!Engine.IsEditorHint())
+        if (Engine.IsEditorHint() && EditorSprites.Shared is { } editorSprites)
         {
-            ChildEnteredTree += ApplyWindowFonts;
-            return;
-        }
-
-        try
-        {
-            editorSprites = new SpriteLoader(DataPaths.Root(), EditorCacheBudgetBytes);
             sprites = editorSprites;
-            fonts = new ClassicFonts(editorSprites);
-        }
-        catch (Exception exception) when (exception is IOException or InvalidDataException
-            or UnauthorizedAccessException)
-        {
-            GD.PushWarning($"The interface sprites can't be shown: {exception.Message}");
+            fonts = new ClassicFonts();
         }
     }
 
     public override void _ExitTree()
     {
         GetTree().NodeAdded -= ShowContextToNewNode;
-        ChildEnteredTree -= ApplyWindowFonts;
-        if (editorSprites == null)
-        {
-            return;
-        }
-
-        editorSprites.Dispose();
-        editorSprites = null;
-        sprites = null;
-        fonts = null;
     }
 
     private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
-
-    // Every window under the HUD, and anything without a font of its own, is written in the font set's white letters.
-    // The editor keeps the scenes' own fonts, so a saved scene never holds the font set.
-    private void ApplyWindowFonts(Node node)
-    {
-        if (Engine.IsEditorHint() || fonts == null)
-        {
-            return;
-        }
-
-        var font = fonts.For(TextColour.White);
-        if (node == this)
-        {
-            Theme = WindowFonts.WithFont(new Theme(), font.Font, font.Size);
-        }
-
-        WindowFonts.Apply(node, font.Font, font.Size);
-    }
 
     private void ShowContext()
     {
@@ -854,6 +814,16 @@ public partial class HudView : Control
         if (id == "gc_attack_hotkey")
         {
             Say(GcAttack.Line(selectedCharacter));
+            return true;
+        }
+
+        if (Bindings.MacroSlot(id) != null)
+        {
+            if (Macros?.LineFor(id) is { } macro)
+            {
+                Say(macro);
+            }
+
             return true;
         }
 
@@ -1075,7 +1045,7 @@ public partial class HudView : Control
                 Image.Format.Rgba8,
                 minimapPixels);
             minimapTexture = ImageTexture.CreateFromImage(minimapImage);
-            GetNode<TextureRect>("%Minimap/Picture").Texture = minimapTexture;
+            GetNode<MinimapPanelView>("%MinimapPanel").ShowPicture(minimapTexture);
             return;
         }
 
@@ -1184,7 +1154,7 @@ public partial class HudView : Control
 
     private void ShowStats(PlayerState player)
     {
-        var skillList = GetNode<SkillList>("%SkillRows");
+        var skillList = GetNode<SkillList>("%Skills");
         var panel = skillList.Panel;
         var showBase = Settings.ShowStatBase;
         if (panel.ShowsMetaOnTop)
@@ -1197,44 +1167,34 @@ public partial class HudView : Control
         }
 
         skillList.Show(player, state!.Terminology, statPlan, showBase);
-        SetText("UpdatePoints", Number(player.Points - statPlan.PointsUsed));
-        var skillsBelow = !panel.ShowsMetaStats;
-        foreach (var name in (string[])["%SkillPanel", "%UpdateLabel", "%UpdatePoints", "%UpdateButton"])
-        {
-            GetNode<CanvasItem>(name).Visible = skillsBelow;
-        }
-
-        GetNode<CanvasItem>("%MetaPanel").Visible = panel.Mode == StatListMode.SkillsAndMeta;
-        foreach (var node in GetNode("%StatModeButtons").GetChildren())
-        {
-            ((StatModeButton)node).ShowMarked(panel);
-        }
+        skillList.ShowUpdate(!panel.ShowsMetaStats, player.Points - statPlan.PointsUsed);
+        GetNode<StatModeButtonsView>("%StatModeButtons").ShowMarked(panel);
     }
 
     private void ShowAttributes(PlayerState player, bool showBase)
     {
-        var rows = GetNode("%StatRows");
+        var attributes = GetNode<AttributesView>("%Attributes");
         for (var attribute = 0; attribute < PlayerState.AttributeCount; attribute++)
         {
             var line = StatLines.Attribute(attribute, player.Attributes[attribute], statPlan, player.Points);
-            rows.GetChild<StatRow>(attribute).Show(line, attribute, showBase);
+            attributes.Row(attribute).Show(line, attribute, showBase);
         }
 
         var hitPoints = StatLines.HitPoints(player.HitPoints, statPlan, player.Points);
-        rows.GetChild<StatRow>(HitPointsRow).Show(hitPoints, StatSlots.HitPoints, showBase);
+        attributes.Row(HitPointsRow).Show(hitPoints, StatSlots.HitPoints, showBase);
         var endurance = StatLines.Endurance(player.Endurance, statPlan, player.Points);
-        rows.GetChild<StatRow>(EnduranceRow).Show(endurance, StatSlots.Endurance, showBase);
+        attributes.Row(EnduranceRow).Show(endurance, StatSlots.Endurance, showBase);
         var mana = StatLines.Mana(player.Mana, statPlan, player.Points);
-        rows.GetChild<StatRow>(ManaRow).Show(mana, StatSlots.Mana, showBase);
+        attributes.Row(ManaRow).Show(mana, StatSlots.Mana, showBase);
     }
 
     private void ShowTopMeta(StatPanel panel)
     {
-        var rows = GetNode("%StatRows");
+        var attributes = GetNode<AttributesView>("%Attributes");
         for (var row = 0; row < StatPanel.TopRows; row++)
         {
             var meta = panel.TopMeta(row)!.Value;
-            rows.GetChild<StatRow>(row).ShowMeta(MetaLines.For(state!.Terminology.MetaStats[meta]), meta);
+            attributes.Row(row).ShowMeta(MetaLines.For(state!.Terminology.MetaStats[meta]), meta);
         }
     }
 
@@ -1251,7 +1211,7 @@ public partial class HudView : Control
             return;
         }
 
-        GetNode<SkillList>("%SkillRows").Choose(mode);
+        GetNode<SkillList>("%Skills").Choose(mode);
         ShowStats(state.Player);
         ShowPlanner();
     }
@@ -1334,8 +1294,7 @@ public partial class HudView : Control
     private void ScrollDepot(InputEvent inputEvent)
     {
         if (inputEvent is not InputEventMouseButton { Pressed: true } wheel || state == null
-            || wheel.ButtonIndex is not (MouseButton.WheelUp or MouseButton.WheelDown)
-            || !DepotWindowView.InWheelArea(wheel.Position))
+            || wheel.ButtonIndex is not (MouseButton.WheelUp or MouseButton.WheelDown))
         {
             return;
         }
@@ -1398,8 +1357,7 @@ public partial class HudView : Control
     private void ScrollWaypoints(InputEvent inputEvent)
     {
         if (inputEvent is not InputEventMouseButton { Pressed: true } wheel || gameSession == null
-            || wheel.ButtonIndex is not (MouseButton.WheelUp or MouseButton.WheelDown)
-            || !WaypointWindowView.InWheelArea(wheel.Position))
+            || wheel.ButtonIndex is not (MouseButton.WheelUp or MouseButton.WheelDown))
         {
             return;
         }
@@ -1464,8 +1422,12 @@ public partial class HudView : Control
     {
         if (gameSession != null)
         {
-            GetNode<OptionsWindowView>("%OptionsWindow")
-                .ShowOptions(gameSession.OptionsWindow, ClientSettings, Settings);
+            var optionsWindow = GetNode<OptionsWindowView>("%OptionsWindow");
+            optionsWindow.ShowOptions(gameSession.OptionsWindow, ClientSettings, Settings, Macros?.Lines ?? []);
+            if (ClientSettings != null && FontChoices.Count > 0)
+            {
+                optionsWindow.ShowFontChoices(FontChoices, ClientSettings.FontId);
+            }
         }
     }
 
@@ -1575,24 +1537,21 @@ public partial class HudView : Control
         change(ClientSettings);
         ClientSettings.Save();
         ShowQuickStatsLayout();
-        GetNode<ChatLine>("%ChatLine").EnterToTalk = ClientSettings.EnterToTalk;
+        ShowGameClock();
+        GetNode<ChatView>("%Chat").Line.EnterToTalk = ClientSettings.EnterToTalk;
         ShowContext();
         ClientSettingsChanged?.Invoke();
     }
 
-    // Without Hit and Parry the current client draws a shorter box, and the experience bar moves up with the rows.
-    private void ShowQuickStatsLayout()
+    private void ShowGameClock()
     {
-        var expanded = ClientSettings?.ExpandedQuickStats ?? true;
-        var quickStats = GetNode<Control>("QuickStats");
-        quickStats.GetNode<CanvasItem>("RowsShift/Rows/HitRow").Visible = expanded;
-        quickStats.GetNode<CanvasItem>("RowsShift/Rows/ParryRow").Visible = expanded;
-        var background = quickStats.GetNode<UiPicture>("Background");
-        background.PictureNumber = expanded ? ExpandedQuickStatsPicture : CompactQuickStatsPicture;
-        background.DarkPictureNumber = background.PictureNumber + DarkPictureOffset;
-        var bar = GetNode<Control>("%ExperienceBar");
-        bar.Position = bar.Position with { Y = expanded ? ExperienceBarTop : ExperienceBarTop - HiddenQuickStatsRows };
+        var clock = GetNode<GameClockView>("%GameClock");
+        clock.Visible = ClientSettings?.GameClock ?? true;
+        clock.ShowTime(state?.Clock.Now);
     }
+
+    private void ShowQuickStatsLayout() =>
+        GetNode<QuickStatsView>("%QuickStats").ShowExpanded(ClientSettings?.ExpandedQuickStats ?? true);
 
     private void ClickCloseShop(MapButton button)
     {
@@ -1602,10 +1561,54 @@ public partial class HudView : Control
         }
     }
 
-    // With a window open, Escape only closes it; otherwise it stops what the character is doing.
+    public bool ClosesOnEscape(Node window) => escapeActions.ContainsKey(window);
+
+    private void AddEscapeActions()
+    {
+        bool CloseShop() => gameSession?.CloseShop() == true;
+        bool ClosePlanner() => gameSession?.PlannerWindow.CloseByEscape() == true;
+
+        escapeActions[helpWindow!] = () =>
+        {
+            helpWindow!.Visible = false;
+            return true;
+        };
+        escapeActions[sessionStatsWindow!] = () =>
+        {
+            var open = gameSession?.SessionStatsOpen == true;
+            ShowSessionStats(false);
+            return open;
+        };
+        escapeActions[plannerAdvanced!] = ClosePlanner;
+        escapeActions[plannerWindow!] = ClosePlanner;
+        escapeActions[worldMapWindow!] = () => gameSession?.WorldMapWindow.CloseByEscape() == true;
+        escapeActions[GetNode("%OptionsWindow")] = () => gameSession?.OptionsWindow.Close() == true;
+        escapeActions[GetNode("%TextWindows")] = () => gameSession?.TextWindows.CloseByEscape() == true;
+        escapeActions[GetNode("%SkillTreeWindow")] = () => gameSession?.SkillTreeWindow.Close() == true;
+        escapeActions[GetNode("%WaypointWindow")] = () => gameSession?.WaypointWindow.Close() == true;
+        escapeActions[GetNode("%SmithWindow")] = CloseShop;
+        escapeActions[GetNode("%DepotWindow")] = CloseShop;
+        escapeActions[GetNode("%ShopWindow")] = CloseShop;
+    }
+
+    private bool CloseTheFrontWindow()
+    {
+        for (var childIndex = GetChildCount() - 1; childIndex >= 0; childIndex--)
+        {
+            var child = GetChild(childIndex);
+            if (child is CanvasItem { Visible: true } && escapeActions.TryGetValue(child, out var close) && close())
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // With a window open, Escape only closes the one in front; otherwise it stops what the character is doing.
     private void PressEscape()
     {
-        var closedAWindow = gameSession?.CloseWindowsByEscape() == true;
+        var closedAWindow = CloseTheFrontWindow();
         if (closedAWindow)
         {
             Refresh(selectedCharacter);
@@ -1753,12 +1756,14 @@ public partial class HudView : Control
     {
         ShowQuickStatsLayout();
         var metaStats = state!.Terminology.MetaStats;
-        SetText("WeaponValue", Number(player.Weapon));
-        SetText("ArmorValue", Number(player.Armor));
-        SetText("HitScore", Number(metaStats[HitScoreMeta].Value));
-        SetText("ParryScore", Number(metaStats[ParryScoreMeta].Value));
-        SetText("Experience", Number(player.PointsTotal));
-        GetNode<ProgressBar>("%ExperienceBar").Value = Ranks.Progress(player.PointsTotal);
+        GetNode<QuickStatsView>("%QuickStats")
+            .Show(
+                player.Weapon,
+                player.Armor,
+                metaStats[HitScoreMeta].Value,
+                metaStats[ParryScoreMeta].Value,
+                player.PointsTotal,
+                Ranks.Progress(player.PointsTotal));
     }
 
     private void ClickHotbar(int slot, MapButton button)
@@ -2079,12 +2084,8 @@ public partial class HudView : Control
     {
         using var timing = Timings.Measure("planner.refresh");
         var enabled = PlannerEnabled;
-        var buttonShown = enabled && !GetNode<SkillList>("%SkillRows").Panel.ShowsMetaStats;
-        foreach (var name in (string[])["%PlannerLabel", "%PlannerButton"])
-        {
-            GetNode<CanvasItem>(name).Visible = buttonShown;
-        }
-
+        var skillList = GetNode<SkillList>("%Skills");
+        skillList.ShowPlannerButton(enabled && !skillList.Panel.ShowsMetaStats);
         if (state == null || gameSession == null || plannerWindow == null)
         {
             return;
@@ -2094,7 +2095,6 @@ public partial class HudView : Control
         var sheet = shown ? PlannerSheet() : null;
         plannerWindow.ShowWindow(
             shown,
-            DarkMode,
             state.Player.Points - statPlan.PointsUsed,
             statPlan.PointsUsed,
             sheet);
@@ -2110,7 +2110,6 @@ public partial class HudView : Control
 
         plannerAdvanced?.ShowWindow(
             gameSession.PlannerWindow.AdvancedOpen,
-            DarkMode,
             PlannerChoices.Choices,
             AdvancedSheet.For(sheet));
 
@@ -2167,11 +2166,11 @@ public partial class HudView : Control
 
     private void ShowPortrait(PlayerState player, int sprite)
     {
-        ShowBar("HitPointBar", player.ActiveHitPoints, player.HitPoints);
-        ShowBar("EnduranceBar", player.ActiveEndurance, player.Endurance);
-        ShowBar("ManaBar", player.ActiveMana, player.Mana);
-        GetNode<CanvasItem>("%OwnName").Visible = true;
-        SetText("OwnName", player.Name);
+        var character = GetNode<CharacterView>("%Character");
+        ShowBar(character.HitPointBar, player.ActiveHitPoints, player.HitPoints);
+        ShowBar(character.EnduranceBar, player.ActiveEndurance, player.Endurance);
+        ShowBar(character.ManaBar, player.ActiveMana, player.Mana);
+        character.ShowOwnName(player.Name);
         ShowCharacter(player.Name, player.PointsTotal, sprite, SpriteTint.None);
         if (state is { OpenShop: not (null or ShopKind.WeaponSmith or ShopKind.ArmourSmith) })
         {
@@ -2184,71 +2183,46 @@ public partial class HudView : Control
 
     private void ShowPortrait(CharacterLook look)
     {
-        ShowLookBar("HitPointBar", look.ActiveHitPoints, look.HitPoints);
-        ShowLookBar("EnduranceBar", look.ActiveEndurance, look.Endurance);
-        ShowLookBar("ManaBar", look.ActiveMana, look.Mana);
-        GetNode<CanvasItem>("%OwnName").Visible = false;
+        var character = GetNode<CharacterView>("%Character");
+        ShowLookBar(character.HitPointBar, look.ActiveHitPoints, look.HitPoints);
+        ShowLookBar(character.EnduranceBar, look.ActiveEndurance, look.Endurance);
+        ShowLookBar(character.ManaBar, look.ActiveMana, look.Mana);
+        character.ShowOwnName(null);
         ShowCharacter(look.Name, look.Points, look.Sprite, LookPanel.PortraitTint(look.Flags));
-        GetNode<CanvasItem>("%SecondCharmFrame").Visible = look.Worn[(int)WornSlot.SecondCharm] != 0;
+        var equipment = GetNode<EquipmentView>("%Equipment");
         for (var slot = WornSlot.Head; slot <= WornSlot.SecondCharm; slot++)
         {
-            var slotView = GetNode<ItemSlotView>("%" + slot);
+            var slotView = equipment.Slot(slot);
             slotView.Show(new ItemSlot(look.Worn[(int)slot], 0, 0, 0), [], false);
             slotView.ShowHotbarKey(null);
         }
     }
 
-    private void ShowCharacter(string name, int points, int sprite, SpriteTint tint)
-    {
-        SetText("PortraitName", name);
-        SetText("RankName", Ranks.Name(points));
-        SetSprite("RankBadge", RankBadges.Sprite(points));
-        SetSprite("Portrait", sprite);
-        var material = (ShaderMaterial)GetNode<CanvasItem>("%Portrait").Material;
-        material.SetShaderParameter("grey", tint.HasFlag(SpriteTint.Grey));
-        material.SetShaderParameter("infrared", tint.HasFlag(SpriteTint.Infrared));
-    }
+    private void ShowCharacter(string name, int points, int sprite, SpriteTint tint) =>
+        GetNode<CharacterView>("%Character")
+            .ShowCharacter(name, Ranks.Name(points), RankBadges.Sprite(points), sprite, tint);
 
     private void ShowEquipment(PlayerState player)
     {
         var blocked = Equipment.BlockedSlots(player.HeldItem, player.Worn);
         var secondCharmWorn = player.Worn[(int)WornSlot.SecondCharm].Sprite != 0;
-        GetNode<CanvasItem>("%SecondCharmFrame").Visible = secondCharmWorn;
+        var equipment = GetNode<EquipmentView>("%Equipment");
         for (var slot = WornSlot.Head; slot <= WornSlot.SecondCharm; slot++)
         {
             var item = player.Worn[(int)slot];
             var showBlocked = blocked.Contains(slot) && (slot != WornSlot.SecondCharm || secondCharmWorn);
-            var slotView = GetNode<ItemSlotView>("%" + slot);
+            var slotView = equipment.Slot(slot);
             slotView.Show(item, [], showBlocked, ItemMark.Worn(state!.ItemTiers, (int)slot));
             var hotbarKey = item.Sprite != 0 ? HotbarButtons.GearKeyButton(Settings.HotbarActions, slot) : null;
             slotView.ShowHotbarKey(hotbarKey);
         }
     }
 
-    private void ShowPool(string name, int current, int maximum)
-    {
-        SetText(name, Number(current));
-        SetText("Max" + name, Number(maximum));
-    }
+    private static void ShowBar(PortraitBar bar, int current, int[] values) =>
+        bar.Show(PortraitBars.For(current, values[MaximumSlot], values[ReservedSlot]), false);
 
-    private void ShowBar(string name, int current, int[] values) =>
-        GetNode<PortraitBar>("%" + name)
-            .Show(PortraitBars.For(current, values[MaximumSlot], values[ReservedSlot]), false);
-
-    private void ShowLookBar(string name, int current, int maximum) =>
-        GetNode<PortraitBar>("%" + name).Show(PortraitBars.For(current, maximum, 0), true);
-
-    // The MyV2 server sends none of these points yet, so a row stays hidden until it has some.
-    private void ShowPoints(string name, string shownName, int points)
-    {
-        GetNode<CanvasItem>("%" + name + "Name").Visible = points != 0;
-        GetNode<CanvasItem>("%" + name).Visible = points != 0;
-        SetText(name + "Name", Currencies.RowName(shownName, points));
-        SetText(name, Number(points));
-    }
+    private static void ShowLookBar(PortraitBar bar, int current, int maximum) =>
+        bar.Show(PortraitBars.For(current, maximum, 0), true);
 
     private void SetText(string name, string text) => GetNode<Label>("%" + name).Text = text;
-
-    private void SetSprite(string name, int spriteNumber) =>
-        GetNode<ArchiveSprite>("%" + name).SpriteNumber = spriteNumber;
 }

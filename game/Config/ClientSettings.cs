@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using Godot;
+using TheLastGate.Assets;
 using TheLastGate.Hotkeys;
 using TheLastGate.Launcher;
 using TheLastGate.Net;
@@ -30,14 +31,22 @@ public sealed class ClientSettings
     private const string WindowBackgroundsSection = "window_backgrounds";
     private const string AccessibilitySection = "accessibility";
 
+    // An early build kept the macro lines here; they now live in each server's macros file.
+    private const string OldMacrosSection = "macros";
+    private const string WindowSizeKey = "window_size";
+    private const string WindowMaximizedKey = "window_maximized";
+
     private readonly ConfigFile file;
 
     private ClientSettings(ConfigFile file)
     {
         this.file = file;
         Windowed = file.GetValue(DisplaySection, "windowed", true).AsBool();
+        WindowSize = file.HasSectionKey(DisplaySection, WindowSizeKey)
+            ? file.GetValue(DisplaySection, WindowSizeKey).AsVector2I()
+            : null;
+        WindowMaximized = file.GetValue(DisplaySection, WindowMaximizedKey, false).AsBool();
         Shadows = file.GetValue(DisplaySection, "shadows", true).AsBool();
-        DarkMode = file.GetValue(DisplaySection, "dark_mode", false).AsBool();
         SoundEnabled = file.GetValue(AudioSection, "sound_enabled", true).AsBool();
         SoundVolume = Math.Clamp(
             file.GetValue(AudioSection, "sound_volume", MaxSoundVolume).AsInt32(),
@@ -65,6 +74,8 @@ public sealed class ClientSettings
         ItemTooltipsAlways = file.GetValue(GeneralSection, "item_tooltips_always", true).AsBool();
         PickTileDrawnUnderMouse = file.GetValue(WorldSection, "pick_tile_drawn_under_mouse", false).AsBool();
         GlideMovement = file.GetValue(WorldSection, "glide_movement", false).AsBool();
+        GameClock = file.GetValue(GeneralSection, "game_clock", true).AsBool();
+        DetailedGround = file.GetValue(WorldSection, "detailed_ground", true).AsBool();
         LoadKeyBindings(file);
         CursorScale = Math.Clamp(
             file.GetValue(DisplaySection, "cursor_scale", DefaultCursorScale).AsSingle(),
@@ -72,6 +83,7 @@ public sealed class ClientSettings
             LargestCursorScale);
         ScreenGamma = Gamma.Clamp(file.GetValue(DisplaySection, "screen_gamma", Gamma.Normal).AsSingle());
         WorldGamma = Gamma.Clamp(file.GetValue(DisplaySection, "world_gamma", Gamma.Normal).AsSingle());
+        FontId = file.GetValue(DisplaySection, "font", FontChoice.ClassicId).AsString();
         foreach (var row in AccessibilityOptions.Rows.Where(row =>
             file.GetValue(AccessibilitySection, row.SettingKey, false).AsBool()))
         {
@@ -86,8 +98,9 @@ public sealed class ClientSettings
     }
 
     public bool Windowed { get; set; }
+    public Vector2I? WindowSize { get; set; }
+    public bool WindowMaximized { get; set; }
     public bool Shadows { get; set; }
-    public bool DarkMode { get; set; }
     public bool SoundEnabled { get; set; }
     public int SoundVolume { get; set; }
     public CharacterHistory CharacterHistory { get; }
@@ -103,9 +116,13 @@ public sealed class ClientSettings
     public bool ItemTooltipsAlways { get; set; }
     public bool PickTileDrawnUnderMouse { get; set; }
     public bool GlideMovement { get; set; }
+    public bool GameClock { get; set; }
+    public bool DetailedGround { get; set; }
     public float CursorScale { get; set; }
     public float ScreenGamma { get; set; }
     public float WorldGamma { get; set; }
+
+    public string FontId { get; set; }
     public HashSet<AccessibilityOption> AccessibilityOn { get; } = [];
     public Dictionary<WindowBackground, int> BackgroundOpacity { get; } = [];
 
@@ -124,6 +141,8 @@ public sealed class ClientSettings
             GeneralOption.ItemTooltipsAlways => ItemTooltipsAlways,
             GeneralOption.GlideMovement => GlideMovement,
             GeneralOption.PickTileDrawnUnderMouse => PickTileDrawnUnderMouse,
+            GeneralOption.GameClock => GameClock,
+            GeneralOption.DetailedGround => DetailedGround,
             _ => throw new UnreachableException(),
         };
         set
@@ -163,6 +182,12 @@ public sealed class ClientSettings
                 case GeneralOption.PickTileDrawnUnderMouse:
                     PickTileDrawnUnderMouse = value;
                     break;
+                case GeneralOption.GameClock:
+                    GameClock = value;
+                    break;
+                case GeneralOption.DetailedGround:
+                    DetailedGround = value;
+                    break;
                 default:
                     throw new UnreachableException();
             }
@@ -179,18 +204,22 @@ public sealed class ClientSettings
                     this[row.Option] = row.Default;
                 }
 
-                CursorScale = DefaultCursorScale;
                 break;
             case OptionsTab.Audio:
                 SoundEnabled = true;
                 SoundVolume = MaxSoundVolume;
                 break;
             case OptionsTab.Keybinds:
-                BindingActions.ResetAll();
+                BindingActions.Reset(binding => binding.Category != BindingCategory.Macro);
+                break;
+            case OptionsTab.Macros:
+                BindingActions.Reset(binding => binding.Category == BindingCategory.Macro);
                 break;
             case OptionsTab.Display:
+                CursorScale = DefaultCursorScale;
                 ScreenGamma = Gamma.Normal;
                 WorldGamma = Gamma.Normal;
+                FontId = FontChoice.ClassicId;
                 AccessibilityOn.Clear();
                 foreach (var row in WindowBackgrounds.Rows)
                 {
@@ -213,13 +242,20 @@ public sealed class ClientSettings
     public Error Save()
     {
         file.SetValue(DisplaySection, "windowed", Windowed);
+        if (WindowSize is { } windowSize)
+        {
+            file.SetValue(DisplaySection, WindowSizeKey, windowSize);
+        }
+
+        file.SetValue(DisplaySection, WindowMaximizedKey, WindowMaximized);
+
         file.SetValue(DisplaySection, "shadows", Shadows);
-        file.SetValue(DisplaySection, "dark_mode", DarkMode);
         file.SetValue(AudioSection, "sound_enabled", SoundEnabled);
         file.SetValue(AudioSection, "sound_volume", SoundVolume);
         file.SetValue(DisplaySection, "cursor_scale", CursorScale);
         file.SetValue(DisplaySection, "screen_gamma", ScreenGamma);
         file.SetValue(DisplaySection, "world_gamma", WorldGamma);
+        file.SetValue(DisplaySection, "font", FontId);
         foreach (var row in AccessibilityOptions.Rows)
         {
             file.SetValue(AccessibilitySection, row.SettingKey, AccessibilityOn.Contains(row.Option));
@@ -241,6 +277,8 @@ public sealed class ClientSettings
         file.SetValue(GeneralSection, "item_tooltips_always", ItemTooltipsAlways);
         file.SetValue(WorldSection, "pick_tile_drawn_under_mouse", PickTileDrawnUnderMouse);
         file.SetValue(WorldSection, "glide_movement", GlideMovement);
+        file.SetValue(GeneralSection, "game_clock", GameClock);
+        file.SetValue(WorldSection, "detailed_ground", DetailedGround);
         file.SetValue(
             LauncherSection,
             "character_names",
@@ -249,6 +287,27 @@ public sealed class ClientSettings
             LauncherSection,
             "character_files",
             CharacterHistory.Entries.Select(entry => entry.FilePath).ToArray());
+        file.SetValue(
+            LauncherSection,
+            "character_classes",
+            CharacterHistory.Entries.Select(entry => entry.Class).ToArray());
+        file.SetValue(
+            LauncherSection,
+            "character_game_modes",
+            CharacterHistory.Entries.Select(entry => entry.GameMode).ToArray());
+        file.SetValue(
+            LauncherSection,
+            "character_seasons",
+            CharacterHistory.Entries.Select(entry => entry.Season).ToArray());
+        file.SetValue(
+            LauncherSection,
+            "character_fact_files",
+            CharacterHistory.Entries.Select(entry => entry.FilePath).ToArray());
+        if (file.HasSection(OldMacrosSection))
+        {
+            file.EraseSection(OldMacrosSection);
+        }
+
         // Only bindings that differ from the defaults are kept, so one put back to its default, or one this client no
         // longer has such as the old gamma key, comes out of the file.
         var savedBindings = BindingRules.Saved(BindingActions.Defaults(), BindingActions.Current());
@@ -282,14 +341,45 @@ public sealed class ClientSettings
                 .ToDictionary(id => id, id => file.GetValue(KeybindsSection, id, "").AsString())
             : [];
 
-    private static IEnumerable<PreviousCharacter> SavedCharacters(ConfigFile file)
+    // Older clients rewrite the names and files but not the facts, so the facts carry their own file list.
+    public static IEnumerable<PreviousCharacter> SavedCharacters(ConfigFile file)
     {
-        var names = file.GetValue(LauncherSection, "character_names", Array.Empty<string>()).AsStringArray();
-        var filePaths = file.GetValue(LauncherSection, "character_files", Array.Empty<string>()).AsStringArray();
-        return filePaths.Select((filePath, entryIndex) => new PreviousCharacter(
-            entryIndex < names.Length ? names[entryIndex] : "",
-            filePath));
+        var names = SavedTexts(file, "character_names");
+        var facts = SavedFacts(file);
+        return SavedTexts(file, "character_files")
+            .Select((filePath, entryIndex) =>
+            {
+                var character = new PreviousCharacter(names.ElementAtOrDefault(entryIndex) ?? "", filePath);
+                return facts.TryGetValue(filePath, out var known)
+                    ? character with { Class = known.Class, GameMode = known.GameMode, Season = known.Season }
+                    : character;
+            });
     }
+
+    private static Dictionary<string, PreviousCharacter> SavedFacts(ConfigFile file)
+    {
+        var classes = SavedTexts(file, "character_classes");
+        var gameModes = SavedTexts(file, "character_game_modes");
+        var seasons = SavedTexts(file, "character_seasons");
+        var facts = new Dictionary<string, PreviousCharacter>(StringComparer.OrdinalIgnoreCase);
+        var factFiles = SavedTexts(file, "character_fact_files");
+        for (var entryIndex = 0; entryIndex < factFiles.Length; entryIndex++)
+        {
+            facts.TryAdd(
+                factFiles[entryIndex],
+                new PreviousCharacter(
+                    "",
+                    factFiles[entryIndex],
+                    classes.ElementAtOrDefault(entryIndex) ?? "",
+                    gameModes.ElementAtOrDefault(entryIndex) ?? "",
+                    seasons.ElementAtOrDefault(entryIndex) ?? ""));
+        }
+
+        return facts;
+    }
+
+    private static string[] SavedTexts(ConfigFile file, string key) =>
+        file.GetValue(LauncherSection, key, Array.Empty<string>()).AsStringArray();
 
     private static IEnumerable<PreviousCharacter> SdlClientCharacters()
     {

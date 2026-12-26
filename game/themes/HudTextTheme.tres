@@ -1,0 +1,122 @@
+[gd_resource type="Theme" format=3 uid="uid://qvtq3w8cek7e"]
+
+[ext_resource type="FontFile" uid="uid://b82uh0hp40axg" path="res://fonts/classic/blue.tres" id="1_73a5j"]
+[ext_resource type="FontFile" uid="uid://0q4rjirs4wi1" path="res://fonts/classic/white.tres" id="2_k3nyo"]
+[ext_resource type="FontFile" uid="uid://bdl5y4x5vp8ty" path="res://fonts/classic/green.tres" id="3_ngpbl"]
+[ext_resource type="FontFile" uid="uid://diyn33wnc3wsq" path="res://fonts/classic/lime.tres" id="4_wmmw0"]
+[ext_resource type="FontFile" uid="uid://dgadpmdo8bk2y" path="res://fonts/classic/orange.tres" id="5_iwmrn"]
+[ext_resource type="FontFile" uid="uid://dd6fjx5humyys" path="res://fonts/classic/pink.tres" id="6_e8hb4"]
+[ext_resource type="FontFile" uid="uid://e7agdm80chvh" path="res://fonts/classic/purple.tres" id="7_ad56r"]
+[ext_resource type="FontFile" uid="uid://crkljpiskij88" path="res://fonts/classic/red.tres" id="8_y8dxs"]
+[ext_resource type="FontFile" uid="uid://nhq14etxtvp0" path="res://fonts/classic/teal.tres" id="9_4texh"]
+[ext_resource type="FontFile" uid="uid://wtd46rgt8pnn" path="res://fonts/classic/yellow.tres" id="10_6ulsq"]
+
+[ext_resource type="FontVariation" uid="uid://4k2jies0030j" path="res://fonts/caption.tres" id="11_caption"]
+
+[resource]
+default_font = ExtResource("2_k3nyo")
+default_font_size = 9
+HudBlue/base_type = &"Label"
+HudBlue/colors/font_color = Color(1, 1, 1, 1)
+HudBlue/font_sizes/font_size = 9
+HudBlue/fonts/font = ExtResource("1_73a5j")
+HudDim/base_type = &"Label"
+HudDim/colors/font_color = Color(0.5647059, 0.6039216, 0.6039216, 1)
+HudDim/font_sizes/font_size = 9
+HudDim/fonts/font = ExtResource("2_k3nyo")
+HudEngraved/base_type = &"Label"
+HudEngraved/colors/font_color = Color(0.3372549, 0.34117648, 0.29803923, 1)
+HudEngraved/font_sizes/font_size = 9
+HudEngraved/fonts/font = ExtResource("2_k3nyo")
+HudGreen/base_type = &"Label"
+HudGreen/colors/font_color = Color(1, 1, 1, 1)
+HudGreen/font_sizes/font_size = 9
+HudGreen/fonts/font = ExtResource("3_ngpbl")
+HudGrey/base_type = &"Label"
+HudGrey/colors/font_color = Color(0.28235295, 0.31764707, 0.31764707, 1)
+HudGrey/font_sizes/font_size = 9
+HudGrey/fonts/font = ExtResource("2_k3nyo")
+HudLime/base_type = &"Label"
+HudLime/colors/font_color = Color(1, 1, 1, 1)
+HudLime/font_sizes/font_size = 9
+HudLime/fonts/font = ExtResource("4_wmmw0")
+HudOrange/base_type = &"Label"
+HudOrange/colors/font_color = Color(1, 1, 1, 1)
+HudOrange/font_sizes/font_size = 9
+HudOrange/fonts/font = ExtResource("5_iwmrn")
+HudPink/base_type = &"Label"
+HudPink/colors/font_color = Color(1, 1, 1, 1)
+HudPink/font_sizes/font_size = 9
+HudPink/fonts/font = ExtResource("6_e8hb4")
+HudPurple/base_type = &"Label"
+HudPurple/colors/font_color = Color(1, 1, 1, 1)
+HudPurple/font_sizes/font_size = 9
+HudPurple/fonts/font = ExtResource("7_ad56r")
+HudRed/base_type = &"Label"
+HudRed/colors/font_color = Color(1, 1, 1, 1)
+HudRed/font_sizes/font_size = 9
+HudRed/fonts/font = ExtResource("8_y8dxs")
+HudTeal/base_type = &"Label"
+HudTeal/colors/font_color = Color(1, 1, 1, 1)
+HudTeal/font_sizes/font_size = 9
+HudTeal/fonts/font = ExtResource("9_4texh")
+HudWhite/base_type = &"Label"
+HudWhite/colors/font_color = Color(1, 1, 1, 1)
+HudWhite/font_sizes/font_size = 9
+HudWhite/fonts/font = ExtResource("2_k3nyo")
+HudYellow/base_type = &"Label"
+HudYellow/colors/font_color = Color(1, 1, 1, 1)
+HudYellow/font_sizes/font_size = 9
+HudYellow/fonts/font = ExtResource("10_6ulsq")
+HudCaptionBlue/base_type = &"Label"
+HudCaptionBlue/colors/font_color = Color(0.24705882, 0.74117649, 0.88627452, 1)
+HudCaptionBlue/font_sizes/font_size = 8
+HudCaptionBlue/fonts/font = ExtResource("11_caption")
+HudCaptionDim/base_type = &"Label"
+HudCaptionDim/colors/font_color = Color(0.49411765, 0.52941179, 0.52941179, 1)
+HudCaptionDim/font_sizes/font_size = 8
+HudCaptionDim/fonts/font = ExtResource("11_caption")
+HudCaptionEngraved/base_type = &"Label"
+HudCaptionEngraved/colors/font_color = Color(0.29803923, 0.29803923, 0.26274511, 1)
+HudCaptionEngraved/font_sizes/font_size = 8
+HudCaptionEngraved/fonts/font = ExtResource("11_caption")
+HudCaptionGreen/base_type = &"Label"
+HudCaptionGreen/colors/font_color = Color(0.27450982, 0.88627452, 0.28627452, 1)
+HudCaptionGreen/font_sizes/font_size = 8
+HudCaptionGreen/fonts/font = ExtResource("11_caption")
+HudCaptionGrey/base_type = &"Label"
+HudCaptionGrey/colors/font_color = Color(0.24705882, 0.27843139, 0.27843139, 1)
+HudCaptionGrey/font_sizes/font_size = 8
+HudCaptionGrey/fonts/font = ExtResource("11_caption")
+HudCaptionLime/base_type = &"Label"
+HudCaptionLime/colors/font_color = Color(0.61960787, 0.88627452, 0.27450982, 1)
+HudCaptionLime/font_sizes/font_size = 8
+HudCaptionLime/fonts/font = ExtResource("11_caption")
+HudCaptionOrange/base_type = &"Label"
+HudCaptionOrange/colors/font_color = Color(0.99215686, 0.627451, 0.37254903, 1)
+HudCaptionOrange/font_sizes/font_size = 8
+HudCaptionOrange/fonts/font = ExtResource("11_caption")
+HudCaptionPink/base_type = &"Label"
+HudCaptionPink/colors/font_color = Color(0.98039216, 0.44313726, 0.7764706, 1)
+HudCaptionPink/font_sizes/font_size = 8
+HudCaptionPink/fonts/font = ExtResource("11_caption")
+HudCaptionPurple/base_type = &"Label"
+HudCaptionPurple/colors/font_color = Color(0.73725492, 0.44313726, 0.97647059, 1)
+HudCaptionPurple/font_sizes/font_size = 8
+HudCaptionPurple/fonts/font = ExtResource("11_caption")
+HudCaptionRed/base_type = &"Label"
+HudCaptionRed/colors/font_color = Color(1, 0.4627451, 0.43529412, 1)
+HudCaptionRed/font_sizes/font_size = 8
+HudCaptionRed/fonts/font = ExtResource("11_caption")
+HudCaptionTeal/base_type = &"Label"
+HudCaptionTeal/colors/font_color = Color(0.24705882, 0.88627452, 0.70980394, 1)
+HudCaptionTeal/font_sizes/font_size = 8
+HudCaptionTeal/fonts/font = ExtResource("11_caption")
+HudCaptionWhite/base_type = &"Label"
+HudCaptionWhite/colors/font_color = Color(0.87843138, 0.87843138, 0.87843138, 1)
+HudCaptionWhite/font_sizes/font_size = 8
+HudCaptionWhite/fonts/font = ExtResource("11_caption")
+HudCaptionYellow/base_type = &"Label"
+HudCaptionYellow/colors/font_color = Color(0.95294118, 0.85882354, 0.41568628, 1)
+HudCaptionYellow/font_sizes/font_size = 8
+HudCaptionYellow/fonts/font = ExtResource("11_caption")

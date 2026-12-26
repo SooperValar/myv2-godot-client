@@ -1,3 +1,4 @@
+using TheLastGate.Hud.SkillTree;
 using TheLastGate.Items;
 using TheLastGate.Session;
 using TheLastGate.State;
@@ -73,22 +74,6 @@ public sealed class GameSession
     {
         ShutWindowsBesideTheTree();
         SkillTreeWindow.Toggle(keys, state.Player.TreePoints, state.Player.OsirisTree);
-    }
-
-    // Escape closes a shop with the pause, as the close button does, but tells nobody about the text windows.
-    public bool CloseWindowsByEscape()
-    {
-        var closedText = TextWindows.CloseByEscape();
-        var closedWaypoints = WaypointWindow.Close();
-        var closedTree = SkillTreeWindow.Close();
-        var closedOptions = OptionsWindow.Close();
-        var closedWorldMap = WorldMapWindow.CloseByEscape();
-        var closedPlanner = PlannerWindow.Close();
-        var closedShop = CloseShop();
-        var closedSessionStats = SessionStatsOpen;
-        SessionStatsOpen = false;
-        return closedText || closedWaypoints || closedTree || closedOptions || closedWorldMap || closedPlanner
-            || closedShop || closedSessionStats;
     }
 
     private void ShutWindows()
