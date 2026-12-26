@@ -2,9 +2,18 @@ name: Package
 
 # Release Please calls this for every release. Pushing a tag named updater-test-v<version> makes a test
 # release on the test-win channel, which real clients never read. Releases are immutable once
-# published, so each one stays a draft until its packages and feed are attached.
+# published, so each one stays a draft until its packages and feed are attached. Running it by hand
+# with a draft release's tag and version packages that release again from the branch it is run on.
 on:
   workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      version:
+        required: true
+        type: string
+  workflow_dispatch:
     inputs:
       tag:
         required: true

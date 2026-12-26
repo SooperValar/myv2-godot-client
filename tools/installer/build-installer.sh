@@ -4,9 +4,14 @@
 # Needs NSIS (makensis) on PATH or in its usual Windows folder.
 set -euo pipefail
 
+# makensis reads paths from the script's folder, so relative ones would point there
+absolute() {
+    printf '%s/%s\n' "$(cd "$(dirname "$1")" && pwd)" "$(basename "$1")"
+}
+
 version=$1
-setup=$2
-icon=$3
+setup=$(absolute "$2")
+icon=$(absolute "$3")
 here=$(cd "$(dirname "$0")" && pwd)
 
 makensis=$(command -v makensis || true)
@@ -25,6 +30,7 @@ native() {
 
 velopack_setup="$(dirname "$setup")/velopack-one-click-setup.exe"
 mv "$setup" "$velopack_setup"
+trap '[ -f "$setup" ] || mv "$velopack_setup" "$setup"' ERR
 "$makensis" -V2 \
     "-DVERSION=$version" \
     "-DVELOPACK_SETUP=$(native "$velopack_setup")" \
