@@ -1,5 +1,43 @@
 # Changelog
 
+## [3.5.0](https://github.com/SooperValar/myv2-godot-client/compare/v3.4.0...v3.5.0) (2026-12-26)
+
+
+### Features
+
+* **display:** add Volter Goldfish to the font choices ([688a98e](https://github.com/SooperValar/myv2-godot-client/commit/688a98e8c773a8227c794a9664bc2c6683619b9f))
+* **display:** open the game at the size it was closed at, maximised if it was ([688a98e](https://github.com/SooperValar/myv2-godot-client/commit/688a98e8c773a8227c794a9664bc2c6683619b9f))
+* **hud:** show the game time and moon beside the minimap, with a countdown to the next full or new moon ([688a98e](https://github.com/SooperValar/myv2-godot-client/commit/688a98e8c773a8227c794a9664bc2c6683619b9f))
+* **launcher:** choose where to install the game ([b3592a5](https://github.com/SooperValar/myv2-godot-client/commit/b3592a5a1374354d305690c881782df447a93988))
+* **launcher:** only letters can be typed in a character name ([688a98e](https://github.com/SooperValar/myv2-godot-client/commit/688a98e8c773a8227c794a9664bc2c6683619b9f))
+* **launcher:** open the load and save pickers in the folder of the last character file you used ([688a98e](https://github.com/SooperValar/myv2-godot-client/commit/688a98e8c773a8227c794a9664bc2c6683619b9f))
+* **options:** add a switch for the detailed ground ([688a98e](https://github.com/SooperValar/myv2-godot-client/commit/688a98e8c773a8227c794a9664bc2c6683619b9f))
+* **windows:** redraw the HUD and every window in a new dark style ([688a98e](https://github.com/SooperValar/myv2-godot-client/commit/688a98e8c773a8227c794a9664bc2c6683619b9f))
+* **windows:** show the Help window's item tabs as cards with each item's picture and what it needs and gives ([688a98e](https://github.com/SooperValar/myv2-godot-client/commit/688a98e8c773a8227c794a9664bc2c6683619b9f))
+* **windows:** type chat lines on a new Macros tab and send each one with its own key ([688a98e](https://github.com/SooperValar/myv2-godot-client/commit/688a98e8c773a8227c794a9664bc2c6683619b9f))
+* **world:** draw grass, sand, snow, marsh, paths and water as textured grounds with soft blended edges ([688a98e](https://github.com/SooperValar/myv2-godot-client/commit/688a98e8c773a8227c794a9664bc2c6683619b9f))
+* **world:** scatter grass tufts over the ground ([688a98e](https://github.com/SooperValar/myv2-godot-client/commit/688a98e8c773a8227c794a9664bc2c6683619b9f))
+* **world:** sink water below the ground beside it and raise paving above it with a curb ([688a98e](https://github.com/SooperValar/myv2-godot-client/commit/688a98e8c773a8227c794a9664bc2c6683619b9f))
+* **world:** soft shadows under trees and darker ground at the foot of walls and fences ([688a98e](https://github.com/SooperValar/myv2-godot-client/commit/688a98e8c773a8227c794a9664bc2c6683619b9f))
+
+
+### Bug Fixes
+
+* **display:** make pinks that are 16-bit magenta see-through, as the original client does ([688a98e](https://github.com/SooperValar/myv2-godot-client/commit/688a98e8c773a8227c794a9664bc2c6683619b9f))
+* **hud:** keep the skill and attribute columns a fixed width, so 4-digit values no longer stretch them ([688a98e](https://github.com/SooperValar/myv2-godot-client/commit/688a98e8c773a8227c794a9664bc2c6683619b9f))
+* **hud:** show MyV2's 24 ranks, their point thresholds and their badges ([688a98e](https://github.com/SooperValar/myv2-godot-client/commit/688a98e8c773a8227c794a9664bc2c6683619b9f))
+* **launcher:** remove the Dark GUI checkbox, which no longer changed anything ([688a98e](https://github.com/SooperValar/myv2-godot-client/commit/688a98e8c773a8227c794a9664bc2c6683619b9f))
+* **windows:** escape closes only the window in front ([688a98e](https://github.com/SooperValar/myv2-godot-client/commit/688a98e8c773a8227c794a9664bc2c6683619b9f))
+* **windows:** show the right names and ranges for the gamma, volume and cursor size sliders ([688a98e](https://github.com/SooperValar/myv2-godot-client/commit/688a98e8c773a8227c794a9664bc2c6683619b9f))
+* **world:** give each of MyV2's trees its own stump when walls are hidden ([688a98e](https://github.com/SooperValar/myv2-godot-client/commit/688a98e8c773a8227c794a9664bc2c6683619b9f))
+* **world:** stop the view jumping back and forth while spectating with smooth movement on ([688a98e](https://github.com/SooperValar/myv2-godot-client/commit/688a98e8c773a8227c794a9664bc2c6683619b9f))
+* **world:** stop the world flickering while it glides at window sizes that aren't a whole multiple ([688a98e](https://github.com/SooperValar/myv2-godot-client/commit/688a98e8c773a8227c794a9664bc2c6683619b9f))
+
+
+### Performance
+
+* **items:** show backpack and gear tooltips the moment you hover ([688a98e](https://github.com/SooperValar/myv2-godot-client/commit/688a98e8c773a8227c794a9664bc2c6683619b9f))
+
 ## [3.4.0](https://github.com/SooperValar/myv2-godot-client/compare/v3.3.0...v3.4.0) (2026-12-01)
 
 
