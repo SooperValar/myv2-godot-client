@@ -4,13 +4,7 @@ This file guides Claude Code when working in this repository.
 
 ## End goal
 
-A new **Godot 4 .NET (C#)** client for **The Last Gate**, an MMORPG built on a modified Mercenaries of Astonia v2 engine. It connects to the **existing, unchanged server**; the server is not being rewritten.
-
-Stages:
-1. **Test project (done):** prove the risky parts work (zlib stream, sprite archives, isometric drawing).
-2. **MVP (done):** log in, walk, fight, chat, inventory and equipment, stats, sound.
-3. **Feature parity (done)** with the SDL client: shop, depot, skill tree, skill planner, item tooltips, buff watch, and the other client mods.
-4. **Its own client (current stage):** the client no longer follows the SDL client's behaviour or code. The only contract is with the server.
+The **Godot 4 .NET (C#)** client for **Mercenaries of Asgard v2** (the MyV2 project), a revival of Mercenaries of Astonia v2. It started as a fork of James Black's client for The Last Gate (github.com/jamesblack/thelastgate-godot) and now plays MyV2's own server. The only contract is with that server; nothing follows The Last Gate's server or the old clients.
 
 Everything is laid out for a 1280×720 virtual resolution (`viewport_width`/`viewport_height` in `project.godot`), and the window scales it. Pixel accuracy matters at that size.
 
@@ -33,11 +27,11 @@ The root `TheLastGate.sln` holds every project and is the one to open in Rider. 
 
 ## Reference code (read-only from here)
 
-**Server source:** the live server is `C:\Code\TheLastGateReal` (`ZarroTsu/TheLastGate` on GitHub). It is the only contract this client keeps: the protocol, packet lengths and what the server's data means. Protocol questions are answered from it. `C:\Code\thelastgate-sdl\Source\Server` is out of date, so don't rely on it.
+**Server source:** the MyV2 server is `server/` in github.com/SooperValar/My-Modern-V2-Project. It is the only contract this client keeps: the protocol, packet lengths (`svr_tick.c`, `client.h`) and what the server's data means. Protocol questions are answered from it. `docs/GODOT_CLIENT.md` there describes how this client differs from The Last Gate's.
 
-**SDL client:** `C:\Code\thelastgate-sdl\Source\Client` is no longer a reference for this client's behaviour or code. Don't consult or copy it unless a task says to. Features that read its files on the player's machine to migrate them (`unique.dat`, `TLGCharacters.dat`, the explored map and notes) are features of this client and stay.
+**Upstream:** James's repo (remote `upstream`) is reviewed one commit at a time; commits taken from it are adjusted to MyV2 and say "From upstream <sha>". Never merge it whole.
 
-**Where the game data came from:** the SDL repo's `Resources\Packaged Files\` and `Resources\Gfx Compiler\gfx\`. They were copied once into `art/` and `data/` and are now reference only.
+**Game art:** the game's own sprites and sounds aren't in this repo. Release builds take them from the project repo's `client-dist` branch (`GFX/`, `sfx/`, `pnglib`) plus `gx00`; without an export, set `MYV2_CLIENT` to a folder holding them. The Last Gate's interface art sits at sprite 100,000 + its number (`SpriteNumbers.ClientArtBase`); numbers below 100,000 are always the server's.
 
 ## Game data and art (in Git LFS)
 
@@ -53,7 +47,6 @@ Everything under `art/` and `data/` is stored in Git LFS, so run `git lfs pull` 
 
 `ArchiveEquivalenceTests` fails if the archives don't match a fresh compile.
 
-While the SDL client is still live, new art is also added to the SDL repo by hand. Nothing here writes to that repo.
 
 ## Build and run
 
@@ -71,9 +64,9 @@ bash tools/package-release.sh <win|linux> <version> <channel> <notes-file> <rele
 ```
 - `dotnet test tests/TheLastGate.GodotTests` builds the game, then starts Godot to run the GdUnit4 tests (about 25 seconds). GdUnit4 finds Godot through the `GODOT_BIN` environment variable, which is set on this machine to the console executable listed below.
 - `--start-as` presses Start in the launcher only if the character it has loaded has that name, so a check in game can begin without clicking through.
-- `tools/package-release.sh` exports the game into `build/`, adds `data/` and the Starter, and packs it with Velopack (`vpk` 1.2.161 must be on PATH). Channels are `win` and `linux` for releases, and `test-win` and `test-linux` for test builds, which real clients never see.
+- `tools/package-release.sh` exports the game into `build/`, adds `data/` and the Starter, and packs it with Velopack (`vpk` 1.2.161 must be on PATH). Releases are Windows only: the channel is `win` for releases and `test-win` for test builds, which real clients never see.
 - On Windows, `tools/package-release.sh` ends by running `tools/installer/build-installer.sh`, which wraps vpk's one-click `Setup.exe` in the NSIS installer players download (`tools/installer/installer.nsi`: it asks for a folder, gives the game a `MercenariesOfAsgardV2` folder of its own in it, refuses folders that need administrator rights or already hold other files, and then runs Velopack's setup with `--installto`). It needs NSIS's `makensis`.
-- Every Release Please release is packaged by `.github/workflows/package.yml` for Windows and Linux and attached to that release. To make a test release, push a tag `updater-test-v<version>`. The version must be higher than any earlier test release and never used before, because GitHub won't recreate a tag that belonged to an immutable release (0.1.0 to 0.1.5 are used up). It builds on the `test-win` and `test-linux` channels as a prerelease, and test builds find the newest published one through GitHub's API. Releases are immutable once published, so every release stays a draft until CI has attached its files. Delete test releases afterwards with `gh release delete <tag> -y`.
+- Every Release Please release is packaged by `.github/workflows/package.yml` for Windows and attached to that release. To make a test release, push a tag `updater-test-v<version>`. The version must be higher than any earlier test release and never used before, because GitHub won't recreate a tag that belonged to an immutable release (0.9.0 and 0.9.1 are used up). It builds on the `test-win` channel as a prerelease, and test builds find the newest published one through GitHub's API. Releases are immutable once published, so every release stays a draft until CI has attached its files. Delete test releases afterwards with `gh release delete <tag> -y`.
 - PowerShell scripts in `tools/` run with `-ExecutionPolicy Bypass`, because this machine blocks scripts by default. It applies to that one run only.
 - Godot version: 4.7.2-stable .NET (mono), installed through winget. It isn't on PATH as `godot`. The console executable is `%LOCALAPPDATA%\Microsoft\WinGet\Packages\GodotEngine.GodotEngine.Mono_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe`
 - .NET SDK version: 10.0.403. Every project targets .NET 8.
@@ -140,5 +133,5 @@ When code changes, update or delete its comments in the same change. A stale com
 ## Working style
 
 - Work through a numbered step in pieces: first the tests with stubs that throw `NotImplementedException`, so every commit builds; then the Core code that passes them; then the view. Snapshot each piece as it is done, and commit the pieces in order once the user has checked the result, in game when there is something to see.
-- Work on a branch, use Conventional Commits, and squash-merge into `main` with player-facing changelog lines, only when the user clearly says to merge. The `committing-and-merging` skill (`.claude/skills/`) has the details. Release Please (`.github/workflows/release-please.yml`) builds the changelog from `main` and keeps a release PR open. Merging that PR tags the release and raises the version in `Directory.Build.props`; merge it only when the user says to release.
+- Work on a branch, use Conventional Commits, and squash-merge into `myv2` with player-facing changelog lines, only when the user clearly says to merge. The `committing-and-merging` skill (`.claude/skills/`) has the details. Release Please (`.github/workflows/release-please.yml`) builds the changelog from `myv2` and keeps a release PR open. Merging that PR tags the release and raises the version in `Directory.Build.props`; merge it only when the user says to release.
 - Plans and specs from superpowers skills (`docs/superpowers/`, `.superpowers/`) stay local and are never committed. They are listed in `.gitignore`.

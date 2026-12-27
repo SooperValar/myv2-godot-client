@@ -15,11 +15,10 @@ Release Please writes the release PR's description from the commit lines, which 
 
 All commands run from the repo root (`git rev-parse --show-toplevel`).
 
-1. **Fetch.** `git fetch origin --tags`. Read the PR: `gh pr view <number> --json title,body,headRefOid`. The version is the end of the title (`chore(main): release 1.2.0`). The previous release is the highest tag: `git tag --list 'v*' --sort=-v:refname | head -1`.
-2. **Read the changes.** `git log --format='%h%n%B%n----' <prev tag>..origin/main`. Each squash commit can carry several `type(scope): summary` entry lines at the bottom of its body. For anything vague, read the commit (`git show --stat <hash>`, then the relevant diff) to find out:
+1. **Fetch.** `git fetch origin --tags`. Read the PR: `gh pr view <number> --json title,body,headRefOid`. The version is the end of the title (`chore(myv2): release 1.2.0`). The previous release is the highest tag: `git tag --list 'v*' --sort=-v:refname | head -1`.
+2. **Read the changes.** `git log --format='%h%n%B%n----' <prev tag>..origin/myv2`. Each squash commit can carry several `type(scope): summary` entry lines at the bottom of its body. For anything vague, read the commit (`git show --stat <hash>`, then the relevant diff) to find out:
    - what the player notices, and where (which window, the launcher, which Options tab)
    - defaults: whether it is on or off, and whether a key is bound by default (and which)
-   - whether it brings over a feature of the SDL client (`C:\Code\thelastgate-sdl\Source\Client`)
    - whether the diff changes something a player would notice that no entry line mentions. Include it, and flag it in step 6.
 3. **Drop what players never see:** hidden types (`refactor`, `test`, `docs`, `build`, `ci`, `chore`, `style`), internal names, and fixes to bugs that never reached a player. A fix is for a shipped bug only if the broken code is already in the previous release (`git show <prev tag>:<file>`).
 4. **Merge** entries that are parts of one feature into a single line. Name areas after what the player sees (`Chat`, `Stats`, `World map`), not after the commit scope.
@@ -30,7 +29,7 @@ All commands run from the repo root (`git rev-parse --show-toplevel`).
    - Check that `gh pr view <number> --json headRefOid` still matches step 1. If it changed, Release Please has regenerated the description, so start again from step 1.
    - `gh pr edit <number> --body-file <file>`.
 8. **Copy the Discord post** to the clipboard: the line `CLIENT UPDATE <short version> - you can now update by clicking the Update button in the launcher`, then the notes from step 5 without their `## [version]` heading and with no blank line between. The short version is `1.2` for `1.2.0`, and keeps the patch only when it is non-zero (`1.2.1`). The post has no link: players update from the launcher, not from GitHub. Copy with `powershell -NoProfile -Command "Set-Clipboard -Value (Get-Content -Raw -Encoding UTF8 '<file>')"`, and give the character count, which must stay under Discord's 2000-character limit. Do not post it anywhere.
-9. **Remind the user** to merge the release PR before anything else lands on `main`. Any new commit on `main` makes Release Please regenerate the description, and then this skill has to run again.
+9. **Remind the user** to merge the release PR before anything else lands on `myv2`. Any new commit on `myv2` makes Release Please regenerate the description, and then this skill has to run again.
 
 ## Format
 
@@ -46,7 +45,6 @@ Every other line is ignored, so everything a player should read goes in a bullet
 
 - **One to five changes:** bullets straight under the version heading, with no area headings.
 - **More:** one `### ` heading per feature area (`### World map`, `### Launcher`, `### HUD`), with areas ordered by how much players will care and a `### Other` area last.
-- **SDL client ports:** end the bullet with `(as in the SDL client)`. The parser has no nested bullets, so a lead-in bullet with the features under it would read as one more change.
 - Plain text only inside bullets. The launcher shows `**`, backticks and links as literal characters. Use ASCII punctuation (`Options > General`, `-`, `'`), because the launcher's pixel font may not have arrows or curly quotes.
 
 ## Voice
@@ -61,7 +59,7 @@ Every other line is ignored, so everything a player should read goes in a bullet
 ## Example
 
 ```
-## [1.2.0](https://github.com/jamesblack/thelastgate-godot/compare/v1.1.0...v1.2.0) (2026-11-20)
+## [1.2.0](https://github.com/SooperValar/myv2-godot-client/compare/v1.1.0...v1.2.0) (2026-11-20)
 
 ### World map
 * Zoom, pan, and a category list to show or hide what's drawn

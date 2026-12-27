@@ -1,17 +1,17 @@
 ---
 name: committing-and-merging
-description: Use when committing, writing a commit message, starting work on a feature or fix, creating a branch, or merging a branch into main in thelastgate-godot.
+description: Use when committing, writing a commit message, starting work on a feature or fix, creating a branch, or merging a branch into myv2 in myv2-godot-client.
 ---
 
 # Committing and merging
 
 ## Overview
 
-Release Please builds the changelog and version numbers from the commits on `main`. Each commit on `main` is one squash merge whose message lists what changed **as a player would see it**. Anything a player wouldn't notice stays out of the changelog.
+Release Please builds the changelog and version numbers from the commits on `myv2`. Each commit on `myv2` is one squash merge whose message lists what changed **as a player would see it**. Anything a player wouldn't notice stays out of the changelog.
 
 ## Branches
 
-- All work happens on a branch made from `main`, including small fixes and housekeeping. Never commit directly to `main`.
+- All work happens on a branch made from `myv2`, including small fixes and housekeeping. Never commit directly to `myv2`.
 - Name branches `<type>/<short-kebab-name>`, for example `feat/world-viewport` or `fix/option-box-alignment`.
 
 ## Commits on a branch
@@ -31,14 +31,14 @@ The scope is optional. Pick it from the area being changed: `net`, `display`, `w
 
 A commit message is normally just the header line. Add a prose body only when the work is complex enough that a header can't begin to explain it, for example a protocol quirk, an unusual workaround, or a trade-off a reviewer would otherwise question. Restating the header, listing changed files or describing the diff is not a reason to add a body.
 
-## Squash merging into main
+## Squash merging into myv2
 
 Merge only after the user has confirmed the piece works.
 
 Write the message to a file in the scratchpad first, then:
 
 ```powershell
-git switch main
+git switch myv2
 git merge --squash feat/shop-sell-all
 git commit -F <that message file>
 git branch -D feat/shop-sell-all   # -D: git doesn't treat squashed branches as merged
@@ -70,7 +70,7 @@ Before merging the Release Please release PR, run the `release-notes` skill, so 
 
 | Mistake | Fix |
 |---|---|
-| `git merge --no-ff` into main | Its "Merge …" commit isn't conventional and the branch's commits all land in the changelog. Always `--squash`. |
+| `git merge --no-ff` into myv2 | Its "Merge …" commit isn't conventional and the branch's commits all land in the changelog. Always `--squash`. |
 | Listing every branch commit in the squash message | List player-visible outcomes. Three commits fixing one bug is one `fix:` line. |
 | Implementation words in entries ("SubViewport", "DrawRect", "refactor") | Rewrite as what the player sees. |
 | Entry lines placed in the middle of the body | Put them at the bottom, one per line, with nothing after them. |
