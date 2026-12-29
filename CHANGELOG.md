@@ -1,5 +1,15 @@
 # Changelog
 
+## [3.6.0](https://github.com/SooperValar/myv2-godot-client/compare/v3.5.0...v3.6.0) (2026-12-29)
+
+
+### Features
+
+* **launcher:** ask for a new character file when an old one no longer works ([f7c0447](https://github.com/SooperValar/myv2-godot-client/commit/f7c0447d5762db7f6c4d10505686577f8d25495c))
+* **launcher:** say how long to wait after too many wrong passwords ([f7c0447](https://github.com/SooperValar/myv2-godot-client/commit/f7c0447d5762db7f6c4d10505686577f8d25495c))
+* **launcher:** set, change or remove an optional password for a character ([f7c0447](https://github.com/SooperValar/myv2-godot-client/commit/f7c0447d5762db7f6c4d10505686577f8d25495c))
+* **net:** encrypt the connection and check that the server is the real one ([f7c0447](https://github.com/SooperValar/myv2-godot-client/commit/f7c0447d5762db7f6c4d10505686577f8d25495c))
+
 ## [3.5.0](https://github.com/SooperValar/myv2-godot-client/compare/v3.4.0...v3.5.0) (2026-12-26)
 
 
