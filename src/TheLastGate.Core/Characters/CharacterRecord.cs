@@ -5,12 +5,15 @@ namespace TheLastGate.Characters;
 
 // A .moa character file, the same format the current client saves: the login key, then the
 // settings block with the character's name, description and a flag saying they still have to be
-// sent to the server.
+// sent to the server, then the login key's secret.
 public sealed class CharacterRecord
 {
     public const int SettingsSize = 584;
-    public const int Size = LoginKey.Size + SettingsSize;
+    public const int Size = SecretOffset + LoginKey.SecretSize;
     public const string NewAccountName = "New Account";
+
+    // Files end here if they were saved before the login key had a secret.
+    private const int SecretOffset = LoginKey.Size + SettingsSize;
 
     private const int CharacterNameLength = 80;
     private const int DescriptionOffset = 160;
@@ -30,8 +33,16 @@ public sealed class CharacterRecord
 
     public LoginKey Key
     {
-        get => LoginKey.Parse(bytes);
-        set => value.Write(bytes);
+        get => LoginKey.Parse(bytes) with
+        {
+            Secret = SecretBytes.ContainsAnyExcept((byte)0) ? Convert.ToHexString(SecretBytes) : "",
+        };
+        set
+        {
+            value.Write(bytes);
+            SecretBytes.Clear();
+            Convert.FromHexString(value.Secret).CopyTo(SecretBytes);
+        }
     }
 
     public string CharacterName
@@ -54,6 +65,8 @@ public sealed class CharacterRecord
 
     public bool SettingsRead { get; private set; }
 
+    private Span<byte> SecretBytes => bytes.AsSpan(SecretOffset, LoginKey.SecretSize);
+
     public Span<byte> SettingsBlock => bytes.AsSpan(LoginKey.Size, SettingsSize);
 
     public static CharacterRecord CreateNew()
@@ -74,7 +87,7 @@ public sealed class CharacterRecord
         }
 
         var record = new CharacterRecord();
-        if (fileBytes.Length == Size)
+        if (fileBytes.Length is Size or SecretOffset)
         {
             fileBytes.CopyTo(record.bytes, 0);
             record.SettingsRead = true;
@@ -82,6 +95,12 @@ public sealed class CharacterRecord
         else if (fileBytes.Length == LoginKey.Size + MyV2SettingsSize)
         {
             fileBytes.AsSpan(0, LoginKey.Size + SharedSettingsLength).CopyTo(record.bytes);
+        }
+        else if (fileBytes.Length == LoginKey.Size + MyV2SettingsSize + LoginKey.SecretSize)
+        {
+            // The MyV2 Editor's files: the same short settings block, then the secret.
+            fileBytes.AsSpan(0, LoginKey.Size + SharedSettingsLength).CopyTo(record.bytes);
+            fileBytes.AsSpan(LoginKey.Size + MyV2SettingsSize).CopyTo(record.SecretBytes);
         }
         else
         {

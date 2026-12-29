@@ -2,13 +2,18 @@ using System;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
+using System.Net.Security;
 using System.Net.Sockets;
+using System.Security.Authentication;
+using System.Security.Cryptography.X509Certificates;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace TheLastGate.Net;
 
-public sealed class ServerConnection : IDisposable
+// Everything goes through TLS, and the server has to prove it is the host the address names, also when the connection
+// itself goes to the proxy. There is no way back to an unencrypted connection. The tests trust a root of their own.
+public sealed class ServerConnection(X509Certificate2? trustedRoot = null) : IDisposable
 {
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(10);
 
@@ -61,7 +66,10 @@ public sealed class ServerConnection : IDisposable
     {
         try
         {
-            var stream = (await ConnectAsync(address, cancellationToken)).GetStream();
+            await using var stream = await SecureAsync(
+                await ConnectAsync(address, cancellationToken),
+                address.Host,
+                cancellationToken);
             state = ConnectionState.LoggingIn;
             if (!await LogInAsync(stream, handshake, cancellationToken))
             {
@@ -81,6 +89,12 @@ public sealed class ServerConnection : IDisposable
         catch (EndOfStreamException)
         {
             End(ConnectionState.Failed, "The server closed the connection.");
+        }
+        catch (AuthenticationException)
+        {
+            End(
+                ConnectionState.Failed,
+                "The server couldn't prove who it is, so nothing was sent to it. Try again later, or ask on Discord.");
         }
         catch (Exception exception) when (exception is IOException or SocketException or InvalidDataException
             or ProtocolDesyncException)
@@ -133,8 +147,39 @@ public sealed class ServerConnection : IDisposable
         throw new IOException("Couldn't connect to the host or the proxy.");
     }
 
+    private async Task<SslStream> SecureAsync(TcpClient connected, string host, CancellationToken cancellationToken)
+    {
+        var secured = new SslStream(connected.GetStream());
+        var options = new SslClientAuthenticationOptions
+        {
+            TargetHost = host,
+            EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13,
+        };
+        if (trustedRoot != null)
+        {
+            options.CertificateChainPolicy = new X509ChainPolicy
+            {
+                TrustMode = X509ChainTrustMode.CustomRootTrust,
+                CustomTrustStore = { trustedRoot },
+                RevocationMode = X509RevocationMode.NoCheck,
+            };
+        }
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(ConnectTimeout);
+        try
+        {
+            await secured.AuthenticateAsClientAsync(options, timeout.Token);
+            return secured;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new IOException("The server didn't answer the secure connection in time.");
+        }
+    }
+
     private async Task<bool> LogInAsync(
-        NetworkStream stream,
+        Stream stream,
         LoginHandshake handshake,
         CancellationToken cancellationToken)
     {
@@ -162,7 +207,7 @@ public sealed class ServerConnection : IDisposable
         return handshake.Stage == LoginStage.LoggedIn;
     }
 
-    private async Task ReadTicksAsync(NetworkStream stream, CancellationToken cancellationToken)
+    private async Task ReadTicksAsync(Stream stream, CancellationToken cancellationToken)
     {
         var frameReader = new TickFrameReader(stream);
         using var decompressor = new TickDecompressor();

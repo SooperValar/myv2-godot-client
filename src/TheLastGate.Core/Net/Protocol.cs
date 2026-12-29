@@ -2,8 +2,8 @@ namespace TheLastGate.Net;
 
 public static class Protocol
 {
-    // 3.0.0 and up tells the MyV2 server it may send the messages only this client reads, such as the zone name.
-    public const uint NetworkingVersion = 0x030100;
+    // 3.2.0: the login key's secret and the password go in the Authenticate packets, over TLS.
+    public const uint NetworkingVersion = 0x030200;
     public const int DefaultPort = 5555;
     public const int PacketSize = 16;
 

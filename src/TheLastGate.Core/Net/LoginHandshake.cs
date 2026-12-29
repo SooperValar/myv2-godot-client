@@ -7,23 +7,29 @@ namespace TheLastGate.Net;
 
 public sealed class LoginHandshake
 {
-    private const int PasswordFieldLength = 15;
+    private const int SecretPartLength = 14;
     private const int ModPartLength = 15;
     private const int ModPartCount = ServerCommand.Mod8 - ServerCommand.Mod1 + 1;
 
     private readonly LoginKey? key;
     private readonly byte[] modBytes = new byte[ModPartCount * ModPartLength];
-    private readonly string password;
+    private readonly LoginCredentials credentials;
     private readonly int race;
     private readonly uint uniqueId1;
     private readonly uint uniqueId2;
+    private readonly byte[] createdSecret = new byte[LoginKey.SecretSize];
     private int queueTries;
 
-    public LoginHandshake(LoginKey? key, int newCharacterRace, string password, uint uniqueId1, uint uniqueId2)
+    public LoginHandshake(
+        LoginKey? key,
+        int newCharacterRace,
+        LoginCredentials credentials,
+        uint uniqueId1,
+        uint uniqueId2)
     {
         this.key = key is { UserNumber: not 0 } ? key : null;
         race = this.key?.Race ?? newCharacterRace;
-        this.password = password;
+        this.credentials = credentials;
         this.uniqueId1 = uniqueId1;
         this.uniqueId2 = uniqueId2;
     }
@@ -42,18 +48,11 @@ public sealed class LoginHandshake
 
     public IReadOnlyList<byte[]> CreateOpeningPackets()
     {
-        var packets = new List<byte[]>();
-        if (password.Length > 0)
-        {
-            var passwordPacket = NewPacket(ClientCommand.Password);
-            NulTerminatedText.Write(passwordPacket.AsSpan(1, PasswordFieldLength), password);
-            packets.Add(passwordPacket);
-        }
-
+        var packets = new List<byte[]>(credentials.CreatePackets(key?.Secret ?? ""));
         packets.Add(
             key == null
                 ? NewPacket(ClientCommand.NewLogin)
-                : NewPacket(ClientCommand.Login, key.UserNumber, key.Pass1, key.Pass2));
+                : NewPacket(ClientCommand.Login, key.UserNumber));
         return packets;
     }
 
@@ -88,13 +87,24 @@ public sealed class LoginHandshake
                     NewPacket(ClientCommand.Unique, uniqueId1, uniqueId2),
                 ];
 
+            // A new character's secret comes in parts before NewPlayer, this one time only.
+            case ServerCommand.LoginSecret:
+                var secretOffset = reader.ReadByte() * SecretPartLength;
+                if (secretOffset < createdSecret.Length)
+                {
+                    reader.ReadBytes(Math.Min(SecretPartLength, createdSecret.Length - secretOffset))
+                        .CopyTo(createdSecret.AsSpan(secretOffset));
+                }
+
+                return [];
+
             case ServerCommand.NewPlayer:
                 CreatedKey = new LoginKey(
                     reader.ReadUInt32(),
                     reader.ReadUInt32(),
                     reader.ReadUInt32(),
                     CharacterRecord.NewAccountName,
-                    race);
+                    race) { Secret = Convert.ToHexString(createdSecret) };
                 ServerVersion = reader.ReadUInt16() | ((uint)reader.ReadByte() << 16);
                 Stage = LoginStage.LoggedIn;
                 Status = "Login as new player OK";
@@ -109,7 +119,8 @@ public sealed class LoginHandshake
             case ServerCommand.Exit:
                 Stage = LoginStage.Failed;
                 ExitReason = reader.ReadUInt32();
-                Status = $"Server demands exit: {ExitReasons.Describe(ExitReason.Value)}";
+                Status = ExitReasons.DescribeLogin(ExitReason.Value, reader.ReadUInt32())
+                    ?? $"Server demands exit: {ExitReasons.Describe(ExitReason.Value)}";
                 return [];
 
             case ServerCommand.Cap:

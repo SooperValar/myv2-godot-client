@@ -160,13 +160,77 @@ text = "Password"
 script = ExtResource("7_label")
 Colour = 10
 
-[node name="PasswordField" parent="Frame/Layout/Body/Columns/Left/Form" unique_id=1909043942 instance=ExtResource("10_field")]
+[node name="PasswordRow" type="HBoxContainer" parent="Frame/Layout/Body/Columns/Left/Form" unique_id=1410220107]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="PasswordField" parent="Frame/Layout/Body/Columns/Left/Form/PasswordRow" unique_id=1909043942 instance=ExtResource("10_field")]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(300, 0)
 size_flags_horizontal = 0
-placeholder_text = "Type your password"
-max_length = 14
+placeholder_text = "Optional"
+max_length = 64
+secret = true
+
+[node name="ChangePasswordButton" parent="Frame/Layout/Body/Columns/Left/Form/PasswordRow" unique_id=1410220108 instance=ExtResource("8_button")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 0
+size_flags_vertical = 4
+Caption = "Change password"
+
+[node name="PasswordChangeCaption" type="Label" parent="Frame/Layout/Body/Columns/Left/Form" unique_id=1410220101]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+custom_minimum_size = Vector2(90, 0)
+size_flags_vertical = 4
+text = "Change password"
+script = ExtResource("7_label")
+Colour = 10
+
+[node name="PasswordChangePicker" parent="Frame/Layout/Body/Columns/Left/Form" unique_id=1410220102 instance=ExtResource("13_picker")]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(150, 0)
+size_flags_horizontal = 0
+
+[node name="NewPasswordCaption" type="Label" parent="Frame/Layout/Body/Columns/Left/Form" unique_id=1410220103]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+custom_minimum_size = Vector2(90, 0)
+size_flags_vertical = 4
+text = "New password"
+script = ExtResource("7_label")
+Colour = 10
+
+[node name="NewPasswordField" parent="Frame/Layout/Body/Columns/Left/Form" unique_id=1410220104 instance=ExtResource("10_field")]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(300, 0)
+size_flags_horizontal = 0
+max_length = 64
+secret = true
+
+[node name="RepeatPasswordCaption" type="Label" parent="Frame/Layout/Body/Columns/Left/Form" unique_id=1410220105]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+custom_minimum_size = Vector2(90, 0)
+size_flags_vertical = 4
+text = "Repeat it"
+script = ExtResource("7_label")
+Colour = 10
+
+[node name="RepeatPasswordField" parent="Frame/Layout/Body/Columns/Left/Form" unique_id=1410220106 instance=ExtResource("10_field")]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(300, 0)
+size_flags_horizontal = 0
+max_length = 64
 secret = true
 
 [node name="DescriptionCaption" type="Label" parent="Frame/Layout/Body/Columns/Left/Form" unique_id=1668820540]

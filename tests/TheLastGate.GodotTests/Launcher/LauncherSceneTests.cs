@@ -5,7 +5,9 @@ using TheLastGate.Characters;
 using TheLastGate.Config;
 using TheLastGate.Launcher;
 using TheLastGate.Procedural;
+using TheLastGate.World;
 using static GdUnit4.Assertions;
+using ClickArea = TheLastGate.Hud.ClickArea;
 using HudLabel = TheLastGate.Hud.HudLabel;
 
 namespace TheLastGate.GodotTests.Launcher;
@@ -195,6 +197,103 @@ public class LauncherSceneTests
         await TypeIntoTheName(Key.X, 'x');
 
         AssertThat(name.Text).IsEqual("Bxob");
+    }
+
+    [TestCase]
+    public async Task ANewCharacter_RepeatsItsPasswordOnlyWhenOneIsTyped()
+    {
+        CharacterStore.Save(CharacterRecords.CreateNew());
+        await ShowLauncher();
+
+        AssertThat(Shown("%ChangePasswordButton")).IsFalse();
+        AssertThat(Shown("%RepeatPasswordField")).IsFalse();
+
+        TypePassword("%PasswordField", "open sesame");
+
+        AssertThat(Shown("%RepeatPasswordField")).IsTrue();
+        AssertThat(Shown("%NewPasswordField")).IsFalse();
+    }
+
+    [TestCase]
+    public async Task AnExistingCharacter_ChangesItsPasswordInTheLauncher()
+    {
+        await ShowExistingCharacter(new string('A', 64));
+
+        AssertThat(Shown("%ChangePasswordButton")).IsTrue();
+        AssertThat(Shown("%PasswordChangePicker")).IsFalse();
+        AssertThat(Shown("%NewPasswordField")).IsFalse();
+        AssertThat(Shown("%RepeatPasswordField")).IsFalse();
+
+        PressChangePassword();
+
+        AssertThat(Shown("%PasswordChangePicker")).IsTrue();
+        AssertThat(Shown("%NewPasswordField")).IsTrue();
+        AssertThat(Shown("%RepeatPasswordField")).IsTrue();
+
+        ChooseToRemoveIt();
+
+        AssertThat(Shown("%NewPasswordField")).IsFalse();
+        AssertThat(Shown("%RepeatPasswordField")).IsFalse();
+
+        PressChangePassword();
+
+        AssertThat(Shown("%PasswordChangePicker")).IsFalse();
+        AssertThat(Shown("%NewPasswordField")).IsFalse();
+    }
+
+    [TestCase("short", "short", "A password needs 8 to 64 letters.")]
+    [TestCase("open sesame", "open sesamf", "The two passwords aren't the same. Type them again.")]
+    public async Task ABadNewPassword_DoesNotStartTheLogin(string password, string repeated, string expected)
+    {
+        await ShowExistingCharacter(new string('A', 64));
+        PressChangePassword();
+        TypePassword("%NewPasswordField", password);
+        TypePassword("%RepeatPasswordField", repeated);
+
+        Click(Launcher.GetNode("%StartButton/Click"));
+
+        AssertThat(PromptText()).IsEqual(expected);
+    }
+
+    [TestCase]
+    public async Task ACharacterFileFromBeforeSecureLogins_SaysThatANewOneIsNeeded()
+    {
+        await ShowExistingCharacter("");
+
+        Click(Launcher.GetNode("%StartButton/Click"));
+
+        AssertThat(PromptText()).Contains("no longer works");
+    }
+
+    private bool Shown(string path) => Launcher.GetNode<Control>(path).Visible;
+
+    private string PromptText() => Launcher.GetNode("%Prompt").GetNode<Label>("%Question").Text;
+
+    private static void Click(Node area) =>
+        area.EmitSignal(ClickArea.SignalName.Released, Variant.From(MapButton.Left));
+
+    private void PressChangePassword() => Click(Launcher.GetNode("%ChangePasswordButton/Click"));
+
+    private void ChooseToRemoveIt()
+    {
+        var picker = Launcher.GetNode<ProceduralPicker>("%PasswordChangePicker");
+        Click(picker.GetNode("Click"));
+        Click(picker.Menu.GetNode("Frame/Items/Item1/Click"));
+    }
+
+    private void TypePassword(string path, string password)
+    {
+        var field = Launcher.GetNode<LineEdit>(path);
+        field.Text = password;
+        field.EmitSignal(LineEdit.SignalName.TextChanged, password);
+    }
+
+    private async Task ShowExistingCharacter(string secret)
+    {
+        var record = CharacterRecords.Read(WriteCharacter("Ishtar", 7));
+        record.Key = record.Key with { Secret = secret };
+        CharacterStore.Save(record);
+        await ShowLauncher();
     }
 
     // The field emits text_changed at the end of the frame, so each key waits for it.

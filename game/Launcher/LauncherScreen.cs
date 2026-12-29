@@ -22,9 +22,15 @@ public partial class LauncherScreen : Control
     private const string DiscordInvite = "https://discord.gg/hVpuUPp3jp";
     private const int MaxDescriptionLength = 159;
     private const int WindowedChoice = 1;
+    private const int SetPasswordChoice = 0;
+    private const int RemovePasswordChoice = 1;
+    private const string ChangePasswordText = "Change password";
+    private const string KeepPasswordText = "Don't change it";
     private const string ClearMapText = "Clear saved map data";
     private const string ConfirmClearMapText = "Click again to clear the map";
     private const string OutOfDateMessage = "Your client is out of date. Click Update to get the newest version.";
+
+    private static readonly string[] PasswordChanges = ["Set a new one", "Remove it"];
 
     private static readonly CharacterClass[] NewClasses =
         [CharacterClass.Templar, CharacterClass.Mercenary, CharacterClass.Harakim];
@@ -42,13 +48,18 @@ public partial class LauncherScreen : Control
     private ProceduralPicker classPicker = null!;
     private Label classText = null!;
     private ProceduralButton clearMapButton = null!;
+    private bool changingPassword;
+    private ProceduralButton changePasswordButton = null!;
     private bool confirmingClearMap;
     private TextEdit descriptionField = null!;
     private ProceduralPicker gameModePicker = null!;
     private Label gameModeText = null!;
     private FileDialog loadDialog = null!;
     private LineEdit nameField = null!;
+    private LineEdit newPasswordField = null!;
+    private ProceduralPicker passwordChangePicker = null!;
     private LineEdit passwordField = null!;
+    private LineEdit repeatPasswordField = null!;
     private DataTable previousCharacters = null!;
     private LauncherPrompt prompt = null!;
     private CharacterRecord record = null!;
@@ -120,6 +131,10 @@ public partial class LauncherScreen : Control
         accountName = GetNode<Label>("%AccountName");
         nameField = GetNode<LineEdit>("%NameField");
         passwordField = GetNode<LineEdit>("%PasswordField");
+        changePasswordButton = GetNode<ProceduralButton>("%ChangePasswordButton");
+        passwordChangePicker = GetNode<ProceduralPicker>("%PasswordChangePicker");
+        newPasswordField = GetNode<LineEdit>("%NewPasswordField");
+        repeatPasswordField = GetNode<LineEdit>("%RepeatPasswordField");
         descriptionField = GetNode<TextEdit>("%DescriptionField");
         classPicker = GetNode<ProceduralPicker>("%ClassPicker");
         bodyPicker = GetNode<ProceduralPicker>("%BodyPicker");
@@ -166,6 +181,9 @@ public partial class LauncherScreen : Control
         clearMapButton.GetNode<Control>("Click").MouseExited += () => ShowClearMapConfirming(false);
 
         nameField.TextChanged += OnNameChanged;
+        passwordField.TextChanged += _ => ShowPasswordRows();
+        passwordChangePicker.ItemChosen += _ => ShowPasswordRows();
+        changePasswordButton.Pressed += () => AskToChangePassword(!changingPassword);
         descriptionField.TextChanged += OnDescriptionChanged;
         classPicker.ItemChosen += _ => ShowChoiceDescriptions();
         gameModePicker.ItemChosen += _ => ShowChoiceDescriptions();
@@ -221,6 +239,7 @@ public partial class LauncherScreen : Control
         bodyPicker.SetChoices(Bodies.Select(choice => choice.ToString()).ToList());
         gameModePicker.SetChoices(NewGameModes.Select(choice => CharacterChoiceText.GameModeNames[choice]).ToList());
         seasonPicker.SetChoices(Seasons.Select(choice => choice.ToString()).ToList());
+        passwordChangePicker.SetChoices(PasswordChanges);
         ResetNewCharacterChoices();
     }
 
@@ -263,7 +282,75 @@ public partial class LauncherScreen : Control
         }
 
         ShowChoiceDescriptions();
+        ClearPasswords();
         showingCharacter = false;
+    }
+
+    private void ClearPasswords()
+    {
+        passwordField.Text = "";
+        AskToChangePassword(false);
+    }
+
+    // Only for the next login: a normal one shows nothing but the password itself.
+    private void AskToChangePassword(bool change)
+    {
+        changingPassword = change;
+        newPasswordField.Text = "";
+        repeatPasswordField.Text = "";
+        passwordChangePicker.Select(SetPasswordChoice);
+        ShowPasswordRows();
+    }
+
+    // A new password is typed twice, because a mistyped one would lock the player out of the character.
+    private void ShowPasswordRows()
+    {
+        var existingCharacter = record.Key.UserNumber != 0;
+        var settingNew = changingPassword && passwordChangePicker.Selected == SetPasswordChoice;
+        changePasswordButton.Visible = existingCharacter;
+        changePasswordButton.Caption = changingPassword ? KeepPasswordText : ChangePasswordText;
+        passwordField.PlaceholderText = existingCharacter ? "Empty if it has none" : "Optional";
+        ShowRow("%PasswordChangeCaption", passwordChangePicker, changingPassword);
+        ShowRow("%NewPasswordCaption", newPasswordField, settingNew);
+        ShowRow(
+            "%RepeatPasswordCaption",
+            repeatPasswordField,
+            settingNew || (!existingCharacter && passwordField.Text.Length > 0));
+    }
+
+    private void ShowRow(string captionPath, Control field, bool shown)
+    {
+        GetNode<Control>(captionPath).Visible = shown;
+        field.Visible = shown;
+    }
+
+    // Null when something is wrong with them, and the player has been told what.
+    private LoginCredentials? TypedCredentials()
+    {
+        var existingCharacter = record.Key.UserNumber != 0;
+        var settingNew = changingPassword && passwordChangePicker.Selected == SetPasswordChoice;
+        var chosen = settingNew ? newPasswordField.Text : passwordField.Text;
+        if (settingNew || (!existingCharacter && chosen.Length > 0))
+        {
+            if (!LoginCredentials.HasGoodLength(chosen))
+            {
+                prompt.Tell(
+                    "Password",
+                    $"A password needs {LoginCredentials.ShortestPassword} to {LoginCredentials.LongestPassword} letters.");
+                return null;
+            }
+
+            if (chosen != repeatPasswordField.Text)
+            {
+                prompt.Tell("Password", "The two passwords aren't the same. Type them again.");
+                return null;
+            }
+        }
+
+        return new LoginCredentials(
+            passwordField.Text,
+            settingNew ? newPasswordField.Text : "",
+            changingPassword && passwordChangePicker.Selected == RemovePasswordChoice);
     }
 
     private void ResetNewCharacterChoices()
@@ -343,6 +430,20 @@ public partial class LauncherScreen : Control
 
     private void OnStartPressed()
     {
+        if (record.Key is { UserNumber: not 0, Secret: "" })
+        {
+            prompt.Tell(
+                "Character file",
+                "This character file is from before logins became secure, so it no longer works. "
+                + "Ask on Discord for a new one, then press Load.");
+            return;
+        }
+
+        if (TypedCredentials() is not { } credentials)
+        {
+            return;
+        }
+
         UniqueId uniqueId;
         try
         {
@@ -362,7 +463,7 @@ public partial class LauncherScreen : Control
                 Bodies[bodyPicker.Selected],
                 NewGameModes[gameModePicker.Selected],
                 Seasons[seasonPicker.Selected]).ToNumber();
-        var handshake = new LoginHandshake(record.Key, race, passwordField.Text, uniqueId.Low, uniqueId.High);
+        var handshake = new LoginHandshake(record.Key, race, credentials, uniqueId.Low, uniqueId.High);
         var connection = new ServerConnection();
         startingSession = new LoginHandoff(record, handshake, settings.Server, connection);
         connection.Start(settings.Server, handshake);
@@ -418,7 +519,6 @@ public partial class LauncherScreen : Control
             {
                 record.StartNewAccount();
                 CharacterStore.Save(record);
-                passwordField.Text = "";
                 ResetNewCharacterChoices();
                 ShowCharacter();
                 ShowPreviousCharacters(null);
@@ -446,7 +546,6 @@ public partial class LauncherScreen : Control
 
         CharacterStore.Save(record);
         RememberCharacterFile(filePath);
-        passwordField.Text = "";
         ShowCharacter();
     }
 

@@ -10,20 +10,21 @@ public class LoginHandshakeTests
     private const int NewCharacterRace = 3;
     private const uint UniqueId1 = 0x11111111;
     private const uint UniqueId2 = 0x22222222;
-    private static readonly LoginKey Key = new(1001, 0xAAAA0001, 0xBBBB0002, "Ishtar", 76);
+    private static readonly LoginKey Key = new(1001, 0xAAAA0001, 0xBBBB0002, "Ishtar", 76)
+    {
+        Secret = Convert.ToHexString(Enumerable.Range(1, LoginKey.SecretSize).Select(value => (byte)value).ToArray()),
+    };
 
     [Fact]
-    public void CreateOpeningPackets_LogsInWithTheCharactersKey()
+    public void CreateOpeningPackets_LogsInWithTheCharactersNumberAndNotItsOldKey()
     {
-        var packets = Handshake(Key).CreateOpeningPackets();
-
-        Assert.Equal([Packet(ClientCommand.Login, 1001, 0xAAAA0001, 0xBBBB0002)], packets);
+        Assert.Equal(Packet(ClientCommand.Login, 1001), Handshake(Key).CreateOpeningPackets()[^1]);
     }
 
     [Fact]
     public void CreateOpeningPackets_AsksForANewCharacterWithoutAKey()
     {
-        Assert.Equal([Packet(ClientCommand.NewLogin)], Handshake(null).CreateOpeningPackets());
+        Assert.Equal(Packet(ClientCommand.NewLogin), Handshake(null).CreateOpeningPackets()[^1]);
     }
 
     [Fact]
@@ -31,25 +32,43 @@ public class LoginHandshakeTests
     {
         var unsavedKey = Key with { UserNumber = 0 };
 
-        Assert.Equal([Packet(ClientCommand.NewLogin)], Handshake(unsavedKey).CreateOpeningPackets());
+        Assert.Equal(Packet(ClientCommand.NewLogin), Handshake(unsavedKey).CreateOpeningPackets()[^1]);
     }
 
     [Fact]
-    public void CreateOpeningPackets_SendsThePasswordFirst()
+    public void CreateOpeningPackets_SendsTheSecretAndPasswordsInTwelveNumberedPartsFirst()
     {
-        var packets = Handshake(Key, "open sesame").CreateOpeningPackets();
+        var block = Block(Key, new LoginCredentials("open sesame", "nöw shut it"));
 
-        Assert.Equal(2, packets.Count);
-        Assert.Equal(PasswordPacket("open sesame"), packets[0]);
-        Assert.Equal((byte)ClientCommand.Login, packets[1][0]);
+        Assert.Equal(168, block.Length);
+        Assert.Equal([1, 11, 12], block[..3]);
+        Assert.Equal(Convert.FromHexString(Key.Secret), block[3..35]);
+        Assert.Equal("open sesame", Encoding.UTF8.GetString(block[35..46]));
+        Assert.Equal(0, block[46]);
+        Assert.Equal("nöw shut it", Encoding.UTF8.GetString(block[99..111]));
+        Assert.All(block[111..], value => Assert.Equal(0, value));
     }
 
     [Fact]
-    public void CreateOpeningPackets_KeepsTheFirstFourteenCharactersOfALongPassword()
-    {
-        var packets = Handshake(Key, "abcdefghijklmnopqrstuvwxyz").CreateOpeningPackets();
+    public void CreateOpeningPackets_SaysWithoutAPasswordThatThereIsNone() =>
+        Assert.Equal([1, 0, 0], Block(Key, LoginCredentials.None)[..3]);
 
-        Assert.Equal(PasswordPacket("abcdefghijklmn"), packets[0]);
+    [Fact]
+    public void CreateOpeningPackets_CanAskToRemoveThePassword() =>
+        Assert.Equal([1, 11, 255], Block(Key, new LoginCredentials("open sesame", "", true))[..3]);
+
+    [Fact]
+    public void CreateOpeningPackets_TakesSixtyFourLettersAndNoMore()
+    {
+        Assert.Equal(64, Block(Key, new LoginCredentials(new string('x', 64)))[1]);
+        Assert.Throws<ArgumentException>(() => Block(Key, new LoginCredentials(new string('x', 65))));
+    }
+
+    [Fact]
+    public void KeysAndPasswords_AreNotShownWhenPrinted()
+    {
+        Assert.DoesNotContain(Key.Secret, Key.ToString());
+        Assert.DoesNotContain("sesame", new LoginCredentials("open sesame").ToString());
     }
 
     [Fact]
@@ -93,7 +112,16 @@ public class LoginHandshakeTests
     public void Handle_KeepsTheKeyOfANewCharacter()
     {
         var handshake = AnsweredHandshake(null);
-        var packet = Packet(ServerCommand.NewPlayer, 2002, 0xCCCC0003, 0xDDDD0004);
+        var secret = Convert.FromHexString(Key.Secret);
+        for (var part = 0; part < 3; part++)
+        {
+            var secretPacket = Packet(ServerCommand.LoginSecret);
+            secretPacket[1] = (byte)part;
+            secret.AsSpan(part * 14, Math.Min(14, secret.Length - part * 14)).CopyTo(secretPacket.AsSpan(2));
+            Assert.Empty(handshake.Handle(secretPacket));
+        }
+
+        var packet = Packet(ServerCommand.NewPlayer, 2002);
         packet[13] = 0x02;
         packet[14] = 0x0F;
         packet[15] = 0x00;
@@ -102,21 +130,23 @@ public class LoginHandshakeTests
 
         Assert.Equal(LoginStage.LoggedIn, handshake.Stage);
         Assert.Equal(
-            new LoginKey(2002, 0xCCCC0003, 0xDDDD0004, CharacterRecord.NewAccountName, NewCharacterRace),
+            new LoginKey(2002, 0, 0, CharacterRecord.NewAccountName, NewCharacterRace) { Secret = Key.Secret },
             handshake.CreatedKey);
         Assert.Equal(0x000F02u, handshake.ServerVersion);
     }
 
     [Theory]
-    [InlineData(6u, "Server demands exit: Invalid password.")]
+    [InlineData(6u, "The password or the character file isn't right.")]
     [InlineData(11u, "Server demands exit: Client version too old. Update needed.")]
     [InlineData(0u, "Server demands exit: unknown reason")]
-    [InlineData(15u, "Server demands exit: unknown reason")]
+    [InlineData(15u, "Too many wrong tries. Wait 8 seconds, then try again.")]
+    [InlineData(16u, "A password needs 8 to 64 letters.")]
+    [InlineData(17u, "Server demands exit: unknown reason")]
     public void Handle_FailsWithTheServersReasonForSendingTheClientAway(uint reasonCode, string expected)
     {
         var handshake = AnsweredHandshake(Key);
 
-        handshake.Handle(Packet(ServerCommand.Exit, reasonCode));
+        handshake.Handle(Packet(ServerCommand.Exit, reasonCode, 8));
 
         Assert.Equal(LoginStage.Failed, handshake.Stage);
         Assert.Equal(expected, handshake.Status);
@@ -178,8 +208,20 @@ public class LoginHandshakeTests
         Assert.Throws<InvalidOperationException>(() => handshake.Handle(Packet(ServerCommand.LoginOk, 1)));
     }
 
-    private static LoginHandshake Handshake(LoginKey? key, string password = "") =>
-        new(key, NewCharacterRace, password, UniqueId1, UniqueId2);
+    private static LoginHandshake Handshake(LoginKey? key, LoginCredentials? credentials = null) =>
+        new(key, NewCharacterRace, credentials ?? LoginCredentials.None, UniqueId1, UniqueId2);
+
+    private static byte[] Block(LoginKey key, LoginCredentials credentials)
+    {
+        var parts = Handshake(key, credentials).CreateOpeningPackets().SkipLast(1).ToList();
+        Assert.Equal(12, parts.Count);
+        for (var part = 0; part < parts.Count; part++)
+        {
+            Assert.Equal([(byte)ClientCommand.Authenticate, (byte)part], parts[part][..2]);
+        }
+
+        return parts.SelectMany(part => part[2..]).ToArray();
+    }
 
     private static LoginHandshake AnsweredHandshake(LoginKey? key)
     {
@@ -201,13 +243,6 @@ public class LoginHandshakeTests
             BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(1 + valueIndex * 4), values[valueIndex]);
         }
 
-        return packet;
-    }
-
-    private static byte[] PasswordPacket(string password)
-    {
-        var packet = Packet(ClientCommand.Password);
-        Encoding.Latin1.GetBytes(password).CopyTo(packet, 1);
         return packet;
     }
 }

@@ -10,18 +10,21 @@ public class ServerConnectionTests
     private const string LoopbackHost = "127.0.0.1";
     private const string UnreachableHost = "host.invalid";
     private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(10);
-    private static readonly LoginKey Key = new(1001, 0xAAAA0001, 0xBBBB0002, "Ishtar", 76);
+    private static readonly LoginKey Key = new(1001, 0xAAAA0001, 0xBBBB0002, "Ishtar", 76)
+    {
+        Secret = new string('A', LoginKey.SecretSize * 2),
+    };
 
     [Fact]
     public async Task Start_LogsInWithTheHandshakeBeforeReadingTicks()
     {
         using var server = new LoopbackServer();
-        using var connection = new ServerConnection();
+        using var connection = new ServerConnection(LoopbackServer.Certificate);
         var handshake = Handshake();
-        connection.Start(new ServerAddress(LoopbackHost, "", server.Port), handshake);
+        connection.Start(AddressOf(server), handshake);
         await server.AcceptAsync();
 
-        var login = await server.ReadPacketAsync();
+        var login = await server.ReadLoginAsync();
         await server.SendPacketAsync(ServerCommand.Challenge, 0x12345678);
         var challengeAnswer = await server.ReadPacketAsync();
         var uniqueId = await server.ReadPacketAsync();
@@ -29,7 +32,7 @@ public class ServerConnectionTests
         await server.SendPacketAsync(ServerCommand.LoginOk, Protocol.NetworkingVersion);
 
         await WaitUntilAsync(() => connection.State == ConnectionState.Connected);
-        Assert.Equal(handshake.CreateOpeningPackets()[0], login);
+        Assert.Equal(handshake.CreateOpeningPackets(), login);
         Assert.Equal((byte)ClientCommand.Challenge, challengeAnswer[0]);
         Assert.Equal(
             ChallengeCipher.Encrypt(0x12345678),
@@ -43,23 +46,23 @@ public class ServerConnectionTests
     public async Task Start_FailsWithTheServersReasonWhenTheLoginIsRefused()
     {
         using var server = new LoopbackServer();
-        using var connection = new ServerConnection();
-        connection.Start(new ServerAddress(LoopbackHost, "", server.Port), Handshake());
+        using var connection = new ServerConnection(LoopbackServer.Certificate);
+        connection.Start(AddressOf(server), Handshake());
         await server.AcceptAsync();
 
         await server.ReadPacketAsync();
         await server.SendPacketAsync(ServerCommand.Exit, 6);
 
         await WaitUntilAsync(() => connection.State == ConnectionState.Failed);
-        Assert.Contains("Server demands exit: Invalid password.", Messages(connection));
+        Assert.Contains("The password or the character file isn't right.", Messages(connection));
     }
 
     [Fact]
     public async Task Start_ReportsEachChangeOfLoginStatus()
     {
         using var server = new LoopbackServer();
-        using var connection = new ServerConnection();
-        connection.Start(new ServerAddress(LoopbackHost, "", server.Port), Handshake());
+        using var connection = new ServerConnection(LoopbackServer.Certificate);
+        connection.Start(AddressOf(server), Handshake());
         await server.AcceptAsync();
 
         await server.ReadPacketAsync();
@@ -80,8 +83,8 @@ public class ServerConnectionTests
     public async Task Start_FailsWhenTheServerClosesTheConnectionDuringLogin()
     {
         using var server = new LoopbackServer();
-        using var connection = new ServerConnection();
-        connection.Start(new ServerAddress(LoopbackHost, "", server.Port), Handshake());
+        using var connection = new ServerConnection(LoopbackServer.Certificate);
+        connection.Start(AddressOf(server), Handshake());
         await server.AcceptAsync();
         await server.ReadPacketAsync();
 
@@ -95,8 +98,8 @@ public class ServerConnectionTests
     public async Task Start_QueuesEachTickDecompressedInArrivalOrder()
     {
         using var server = new LoopbackServer();
-        using var connection = new ServerConnection();
-        connection.Start(new ServerAddress(LoopbackHost, "", server.Port), Handshake());
+        using var connection = new ServerConnection(LoopbackServer.Certificate);
+        connection.Start(AddressOf(server), Handshake());
         await server.AcceptAsync();
         await server.CompleteLoginAsync();
 
@@ -116,9 +119,9 @@ public class ServerConnectionTests
     public async Task Start_FallsBackToTheProxyWhenTheHostCannotBeReached()
     {
         using var server = new LoopbackServer();
-        using var connection = new ServerConnection();
+        using var connection = new ServerConnection(LoopbackServer.Certificate);
 
-        connection.Start(new ServerAddress(UnreachableHost, LoopbackHost, server.Port), Handshake());
+        connection.Start(AddressOf(server), Handshake());
         await server.AcceptAsync();
         await server.CompleteLoginAsync();
         await server.SendTickAsync([9], false);
@@ -130,7 +133,7 @@ public class ServerConnectionTests
     public async Task Start_FailsWhenNeitherTheHostNorTheProxyCanBeReached()
     {
         using var server = new LoopbackServer();
-        using var connection = new ServerConnection();
+        using var connection = new ServerConnection(LoopbackServer.Certificate);
 
         connection.Start(new ServerAddress(UnreachableHost, UnreachableHost, server.Port), Handshake());
 
@@ -139,11 +142,59 @@ public class ServerConnectionTests
     }
 
     [Fact]
-    public async Task SendCommand_SendsQueuedCommandsAfterTheNextTick()
+    public async Task Start_SendsNothingToAServerWithAnotherName()
+    {
+        using var server = new LoopbackServer();
+        using var connection = new ServerConnection(LoopbackServer.Certificate);
+
+        connection.Start(new ServerAddress("other.test", LoopbackHost, server.Port), Handshake());
+
+        await Assert.ThrowsAnyAsync<Exception>(async () =>
+        {
+            await server.AcceptAsync();
+            await server.ReadPacketAsync();
+        });
+        await WaitUntilAsync(() => connection.State == ConnectionState.Failed);
+        Assert.Contains(Messages(connection), message => message.Contains("couldn't prove who it is"));
+    }
+
+    [Fact]
+    public async Task Start_SendsNothingToAServerNobodyVouchesFor()
     {
         using var server = new LoopbackServer();
         using var connection = new ServerConnection();
-        connection.Start(new ServerAddress(LoopbackHost, "", server.Port), Handshake());
+
+        connection.Start(AddressOf(server), Handshake());
+
+        await Assert.ThrowsAnyAsync<Exception>(async () =>
+        {
+            await server.AcceptAsync();
+            await server.ReadPacketAsync();
+        });
+        await WaitUntilAsync(() => connection.State == ConnectionState.Failed);
+        Assert.Contains(Messages(connection), message => message.Contains("couldn't prove who it is"));
+    }
+
+    [Fact]
+    public async Task Start_NeverFallsBackToAnUnencryptedConnection()
+    {
+        using var server = new LoopbackServer();
+        using var connection = new ServerConnection(LoopbackServer.Certificate);
+
+        connection.Start(AddressOf(server), Handshake());
+        var first = await server.AcceptWithoutTlsAsync();
+
+        const byte tlsHandshake = 22;
+        Assert.Equal(tlsHandshake, first[0]);
+        await WaitUntilAsync(() => connection.State == ConnectionState.Failed);
+    }
+
+    [Fact]
+    public async Task SendCommand_SendsQueuedCommandsAfterTheNextTick()
+    {
+        using var server = new LoopbackServer();
+        using var connection = new ServerConnection(LoopbackServer.Certificate);
+        connection.Start(AddressOf(server), Handshake());
         await server.AcceptAsync();
         await server.CompleteLoginAsync();
         var command = new byte[Protocol.PacketSize];
@@ -159,7 +210,7 @@ public class ServerConnectionTests
     [Fact]
     public void SendCommand_RejectsACommandThatIsNotOnePacketLong()
     {
-        using var connection = new ServerConnection();
+        using var connection = new ServerConnection(LoopbackServer.Certificate);
 
         Assert.Throws<ArgumentException>(() => connection.SendCommand(new byte[Protocol.PacketSize - 1]));
     }
@@ -168,8 +219,8 @@ public class ServerConnectionTests
     public async Task Start_FailsWhenTheServerClosesTheConnection()
     {
         using var server = new LoopbackServer();
-        using var connection = new ServerConnection();
-        connection.Start(new ServerAddress(LoopbackHost, "", server.Port), Handshake());
+        using var connection = new ServerConnection(LoopbackServer.Certificate);
+        connection.Start(AddressOf(server), Handshake());
         await server.AcceptAsync();
         await server.CompleteLoginAsync();
         await WaitUntilAsync(() => connection.State == ConnectionState.Connected);
@@ -184,8 +235,8 @@ public class ServerConnectionTests
     public async Task Start_FailsWithTheReasonWhenTheStreamCannotBeTrusted()
     {
         using var server = new LoopbackServer();
-        using var connection = new ServerConnection();
-        connection.Start(new ServerAddress(LoopbackHost, "", server.Port), Handshake());
+        using var connection = new ServerConnection(LoopbackServer.Certificate);
+        connection.Start(AddressOf(server), Handshake());
         await server.AcceptAsync();
         await server.CompleteLoginAsync();
 
@@ -199,8 +250,8 @@ public class ServerConnectionTests
     public async Task Disconnect_ClosesTheConnection()
     {
         using var server = new LoopbackServer();
-        using var connection = new ServerConnection();
-        connection.Start(new ServerAddress(LoopbackHost, "", server.Port), Handshake());
+        using var connection = new ServerConnection(LoopbackServer.Certificate);
+        connection.Start(AddressOf(server), Handshake());
         await server.AcceptAsync();
         await server.CompleteLoginAsync();
         await WaitUntilAsync(() => connection.State == ConnectionState.Connected);
@@ -211,7 +262,11 @@ public class ServerConnectionTests
         Assert.Contains("Disconnected.", Messages(connection));
     }
 
-    private static LoginHandshake Handshake() => new(Key, 0, "", 0x11111111, 0x22222222);
+    private static LoginHandshake Handshake() => new(Key, 0, LoginCredentials.None, 0x11111111, 0x22222222);
+
+    // The host name doesn't exist, so the connection goes to the proxy, which still has to be the host.
+    private static ServerAddress AddressOf(LoopbackServer server) =>
+        new(LoopbackServer.HostName, LoopbackHost, server.Port);
 
     private static async Task<List<ReceivedTick>> DequeueTicksAsync(ServerConnection connection, int count)
     {

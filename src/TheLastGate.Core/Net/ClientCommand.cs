@@ -47,5 +47,6 @@ public enum ClientCommand : byte
     Tree = 39,
     Meta = 40,
     Help = 41,
+    Authenticate = 42,
     TickReport = 255,
 }

@@ -75,5 +75,6 @@ public enum ServerCommand : byte
     Zone = 80,
     Meta = 81,
     Help = 82,
+    LoginSecret = 83,
     SetMap = 128,
 }

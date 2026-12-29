@@ -39,6 +39,33 @@ public class CharacterRecordTests
     }
 
     [Fact]
+    public void Write_ThenRead_KeepsTheKeysSecret()
+    {
+        using var folder = new TempFolder();
+        var path = Path.Combine(folder.FolderPath, "ishtar.moa");
+        var record = CharacterRecord.CreateNew();
+        record.Key = new LoginKey(1234, 0, 0, "Ishtar", 4) { Secret = new string('B', LoginKey.SecretSize * 2) };
+
+        record.Write(path);
+
+        Assert.Equal(record.Key, CharacterRecord.Read(path).Key);
+        record.StartNewAccount();
+        Assert.Equal("", record.Key.Secret);
+    }
+
+    [Fact]
+    public void Read_KeepsTheSettingsOfAFileFromBeforeTheSecret()
+    {
+        using var folder = new TempFolder();
+        var path = folder.Write("before.moa", new byte[LoginKey.Size + CharacterRecord.SettingsSize]);
+
+        var record = CharacterRecord.Read(path);
+
+        Assert.True(record.SettingsRead);
+        Assert.Equal("", record.Key.Secret);
+    }
+
+    [Fact]
     public void Read_KeepsTheKeyOfAKeyOnlyFileButNoSettings()
     {
         using var folder = new TempFolder();
@@ -73,6 +100,24 @@ public class CharacterRecordTests
         Assert.Equal("A tall figure in white.", record.Description);
         Assert.False(record.SettingsRead);
         Assert.Equal(0, record.SettingsBlock[^1]);
+    }
+
+    [Fact]
+    public void Read_KeepsTheSecretOfAFileFromTheEditor()
+    {
+        using var folder = new TempFolder();
+        const int myV2SettingsSize = 480;
+        var fileBytes = new byte[LoginKey.Size + myV2SettingsSize + LoginKey.SecretSize];
+        new LoginKey(77, 0, 0, "Tulkas", 4).Write(fileBytes);
+        "Tulkas"u8.CopyTo(fileBytes.AsSpan(LoginKey.Size));
+        fileBytes.AsSpan(LoginKey.Size + myV2SettingsSize).Fill(0xAB);
+        var path = folder.Write("tulkas.moa", fileBytes);
+
+        var record = CharacterRecord.Read(path);
+
+        Assert.Equal(string.Concat(Enumerable.Repeat("AB", LoginKey.SecretSize)), record.Key.Secret);
+        Assert.Equal("Tulkas", record.CharacterName);
+        Assert.False(record.SettingsRead);
     }
 
     [Fact]
