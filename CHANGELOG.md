@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.7.1](https://github.com/SooperValar/myv2-godot-client/compare/v3.7.0...v3.7.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **launcher:** give a new character the name you typed, even without a description ([128f314](https://github.com/SooperValar/myv2-godot-client/commit/128f3146ba899971e55aa9fd41359200c7f46b5e))
+* **launcher:** say so when a new name has fewer than four letters ([128f314](https://github.com/SooperValar/myv2-godot-client/commit/128f3146ba899971e55aa9fd41359200c7f46b5e))
+
 ## [3.7.0](https://github.com/SooperValar/myv2-godot-client/compare/v3.6.0...v3.7.0) (2026-12-30)
 
 
