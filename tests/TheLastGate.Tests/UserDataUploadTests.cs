@@ -27,11 +27,37 @@ public class UserDataUploadTests
     [Theory]
     [InlineData("")]
     [InlineData("Too short")]
-    public void ACharacterWithTooShortADescription_SendsNothing(string description)
+    public void ANewCharacterWithTooShortADescription_SendsItsNameAlone(string description)
     {
         var record = CharacterRecord.CreateNew();
         record.CharacterName = "Ishtar";
         record.Description = description;
+
+        var packets = AllPackets(UserDataUpload.For(record, chat)!);
+
+        Assert.Equal("Ishtar", Text(packets[0]).TrimEnd('\0'));
+        Assert.All(packets.Skip(6), packet => Assert.Equal("", Text(packet).TrimEnd('\0')));
+    }
+
+    [Fact]
+    public void ACharacterTheServerNamedItself_SendsTheChosenNameAgain()
+    {
+        var record = CharacterRecord.CreateNew();
+        record.CharacterName = "Ishtar";
+        record.Key = new LoginKey(7, 0, 0, "Durtano", 0);
+
+        Assert.NotNull(UserDataUpload.For(record, chat));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Ish")]
+    [InlineData("ishtar")]
+    public void ANamedCharacterWithTooShortADescription_SendsNothing(string name)
+    {
+        var record = CharacterRecord.CreateNew();
+        record.CharacterName = name;
+        record.Key = new LoginKey(7, 0, 0, "Ishtar", 0);
 
         Assert.Null(UserDataUpload.For(record, chat));
     }

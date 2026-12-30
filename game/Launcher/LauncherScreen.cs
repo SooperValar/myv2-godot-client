@@ -439,6 +439,12 @@ public partial class LauncherScreen : Control
             return;
         }
 
+        if (record.Key.UserNumber == 0 && record.CharacterName.Length is > 0 and < CharacterRecord.ShortestName)
+        {
+            prompt.Tell("Character name", $"A name needs at least {CharacterRecord.ShortestName} letters.");
+            return;
+        }
+
         if (TypedCredentials() is not { } credentials)
         {
             return;

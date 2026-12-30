@@ -12,6 +12,9 @@ public sealed class CharacterRecord
     public const int Size = SecretOffset + LoginKey.SecretSize;
     public const string NewAccountName = "New Account";
 
+    // The server ignores a shorter one and makes up a name instead.
+    public const int ShortestName = 4;
+
     // Files end here if they were saved before the login key had a secret.
     private const int SecretOffset = LoginKey.Size + SettingsSize;
 
