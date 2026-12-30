@@ -2175,7 +2175,7 @@ public partial class HudView : Control
         if (state is { OpenShop: not (null or ShopKind.WeaponSmith or ShopKind.ArmourSmith) })
         {
             var shop = state.Shop;
-            ShowCharacter(shop.Name, shop.Points, shop.Sprite, SpriteTint.None);
+            ShowCharacter(shop.Name, shop.Points, CharacterLooks.FirstPicture(shop.Sprite), SpriteTint.None);
         }
 
         ShowEquipment(player);
@@ -2188,7 +2188,11 @@ public partial class HudView : Control
         ShowLookBar(character.EnduranceBar, look.ActiveEndurance, look.Endurance);
         ShowLookBar(character.ManaBar, look.ActiveMana, look.Mana);
         character.ShowOwnName(null);
-        ShowCharacter(look.Name, look.Points, look.Sprite, LookPanel.PortraitTint(look.Flags));
+        ShowCharacter(
+            look.Name,
+            look.Points,
+            CharacterLooks.FirstPicture(look.Sprite),
+            LookPanel.PortraitTint(look.Flags));
         var equipment = GetNode<EquipmentView>("%Equipment");
         for (var slot = WornSlot.Head; slot <= WornSlot.SecondCharm; slot++)
         {

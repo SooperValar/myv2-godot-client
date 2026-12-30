@@ -43,6 +43,8 @@ public static class CharacterFrames
 
     public static int NextIdleFrame(int idleFrame) => (idleFrame + 1) % IdleFrames;
 
+    public static int RippleFrame(int tickCount) => tickCount / CharacterLooks.TicksPerRipple % IdleFrames;
+
     public static CharacterFrame For(in MapTile tile, int serverTick, int idleFrame, Action<string> reportUnusualData)
     {
         if (tile.CharacterSprite == 0)
@@ -56,19 +58,22 @@ public static class CharacterFrames
         {
             CharacterStatusKind.Idle => Still(
                 tile,
-                status * IdleFrames + (tile.CharacterSprite == SpecialIdleSprite ? idleFrame : 0)),
+                status * IdleFrames + (HasIdleFrames(tile.CharacterSprite) ? idleFrame : 0)),
             CharacterStatusKind.StraightWalk => Walk(tile, block, StraightWalks[block.Direction], serverTick),
             CharacterStatusKind.DiagonalWalk => Walk(tile, block, DiagonalWalks[block.Direction], serverTick),
             CharacterStatusKind.Turn => Still(tile, status + TurnAndActionFrameShift),
             CharacterStatusKind.Action => Still(
                 tile,
                 status + TurnAndActionFrameShift + (ActionRow(tile, reportUnusualData) << ActionRowShift)),
-            CharacterStatusKind.Unknown => new CharacterFrame(tile.CharacterSprite, null),
+            CharacterStatusKind.Unknown => new CharacterFrame(CharacterLooks.FirstPicture(tile.CharacterSprite), null),
             _ => throw new UnreachableException(),
         };
     }
 
-    private static CharacterFrame Still(in MapTile tile, int frame) => new(tile.CharacterSprite + frame, (0, 0));
+    private static bool HasIdleFrames(int look) => look == SpecialIdleSprite || CharacterLooks.Ripples(look);
+
+    private static CharacterFrame Still(in MapTile tile, int frame) =>
+        new(CharacterLooks.FirstPicture(tile.CharacterSprite) + frame, (0, 0));
 
     private static CharacterFrame Walk(in MapTile tile, CharacterStatusBlock block, WalkLook look, int serverTick)
     {
@@ -80,7 +85,7 @@ public static class CharacterFrames
             IsAdvancing(tile),
             serverTick);
         return new CharacterFrame(
-            tile.CharacterSprite + stepsDone * WalkFrames / block.Length + look.FirstFrame,
+            CharacterLooks.FirstPicture(tile.CharacterSprite) + stepsDone * WalkFrames / block.Length + look.FirstFrame,
             (look.XSign * (distance / look.XDivisor), look.YSign * (distance / look.YDivisor)));
     }
 
