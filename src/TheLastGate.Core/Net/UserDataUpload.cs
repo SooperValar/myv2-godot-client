@@ -42,12 +42,25 @@ public sealed class UserDataUpload
     public bool Done => nextChunk >= ChunkCount;
 
     // Only a character marked changed is sent, as in the current client: a new one, one whose description was edited,
-    // or one just picked from the launcher's list. One with too short a description isn't: the MyV2 server answers that
-    // by replacing the character's own description with a nondescript one.
-    public static UserDataUpload? For(CharacterRecord record, TextLog chat) =>
-        record.Changed && record.Description.Length >= ShortestDescription
-            ? new UserDataUpload(record.CharacterName, record.Description, chat)
+    // or one just picked from the launcher's list. Too short a description isn't sent, because the server would replace
+    // the character's own one with a nondescript one; but a name the server hasn't given the character yet always goes,
+    // or a new player who skips the description would end up with a random name.
+    public static UserDataUpload? For(CharacterRecord record, TextLog chat)
+    {
+        if (!record.Changed)
+        {
+            return null;
+        }
+
+        var description = record.Description.Length >= ShortestDescription ? record.Description : "";
+        return description.Length > 0 || WantsAnotherName(record)
+            ? new UserDataUpload(record.CharacterName, description, chat)
             : null;
+    }
+
+    private static bool WantsAnotherName(CharacterRecord record) =>
+        record.CharacterName.Length >= CharacterRecord.ShortestName
+        && !string.Equals(record.CharacterName, record.Key.Name, StringComparison.OrdinalIgnoreCase);
 
     // The command to send this tick, if any.
     public byte[]? Tick()
