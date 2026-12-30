@@ -1,7 +1,9 @@
 using GdUnit4;
+using TheLastGate.Assets;
 using TheLastGate.Game;
 using TheLastGate.Net;
 using TheLastGate.State;
+using TheLastGate.World;
 using static GdUnit4.Assertions;
 
 namespace TheLastGate.GodotTests.World;
@@ -157,6 +159,40 @@ public class CharacterFramesTests
         AssertThat(tile.Sprite).IsEqual(Sprite);
         AssertThat(tile.Offset).IsEqual((-6, 3));
         AssertThat(reports).HasSize(1);
+    }
+
+    [TestCase(40899, 40899)]
+    [TestCase(40900, 65536)]
+    [TestCase(40901, 65984)]
+    [TestCase(40975, 99136)]
+    [TestCase(40976, 40976)]
+    public void ShelfLook_ShowsPicturesAboveTheServersNumbers(int look, int firstPicture)
+    {
+        AssertThat(Run(Character(1, look), 50).Sprite).IsEqual(firstPicture + 8);
+        AssertThat(Run(Character(19, look), 50).Sprite).IsEqual(firstPicture + 67);
+        AssertThat(CharacterLooks.FirstPicture(look)).IsEqual(firstPicture);
+    }
+
+    [TestCase(0, 0)]
+    [TestCase(1, 0)]
+    [TestCase(2, 1)]
+    [TestCase(23, 0)]
+    public void RipplingLook_ShowsItsStandingPicturesInTurn(int moreTicks, int ripple)
+    {
+        const int firstPicture = 65536 + 9 * 448;
+
+        AssertThat(Run(Character(3, 40909), 50, moreTicks).Sprite).IsEqual(firstPicture + 24 + ripple);
+        AssertThat(Run(Character(3, 40912), 50, moreTicks).Sprite).IsEqual(firstPicture + 3 * 448 + 24 + ripple);
+        AssertThat(Run(Character(3, 40908), 50, moreTicks).Sprite).IsEqual(firstPicture - 448 + 24);
+    }
+
+    [TestCase]
+    public void ShelfLooks_EndBelowTheClientsOwnArt()
+    {
+        const int lastLook = CharacterLooks.FirstShelfLook + CharacterLooks.ShelfLookCount - 1;
+
+        AssertThat(CharacterLooks.FirstPicture(lastLook) + CharacterLooks.PicturesPerLook)
+            .IsLessEqual(SpriteNumbers.ClientArtBase);
     }
 
     [TestCase]

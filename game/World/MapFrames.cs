@@ -43,6 +43,11 @@ public sealed class MapFrames
 
     private int IdleFrame(in MapTile tile, int serverTick)
     {
+        if (CharacterLooks.Ripples(tile.CharacterSprite))
+        {
+            return CharacterFrames.RippleFrame(TickCount);
+        }
+
         idleFramesByCharacter.TryGetValue(tile.CharacterNumber, out var idleFrame);
         if (CharacterFrames.CyclesIdleFrame(tile, serverTick))
         {
