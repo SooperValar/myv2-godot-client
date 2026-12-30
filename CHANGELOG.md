@@ -1,5 +1,16 @@
 # Changelog
 
+## [3.7.0](https://github.com/SooperValar/myv2-godot-client/compare/v3.6.0...v3.7.0) (2026-12-30)
+
+
+### Features
+
+* **world:** carve the Monastery's statues to match its monks ([ac99114](https://github.com/SooperValar/myv2-godot-client/commit/ac99114fdd4514b655434e7f788c526a359881aa))
+* **world:** give the creatures of seven areas a look of their own ([ac99114](https://github.com/SooperValar/myv2-godot-client/commit/ac99114fdd4514b655434e7f788c526a359881aa))
+* **world:** monks, clockwork Automatons, water spirits, the Broodmother and others fight with moves of their own ([ac99114](https://github.com/SooperValar/myv2-godot-client/commit/ac99114fdd4514b655434e7f788c526a359881aa))
+* **world:** the Brass Colossus, the Broodmother, the Flame Lord and the Prime Golem tower over their followers ([ac99114](https://github.com/SooperValar/myv2-godot-client/commit/ac99114fdd4514b655434e7f788c526a359881aa))
+* **world:** water spirits ripple, and Ashra and the Flame Lord burn, while they stand still ([ac99114](https://github.com/SooperValar/myv2-godot-client/commit/ac99114fdd4514b655434e7f788c526a359881aa))
+
 ## [3.6.0](https://github.com/SooperValar/myv2-godot-client/compare/v3.5.0...v3.6.0) (2026-12-29)
 
 
