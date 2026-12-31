@@ -67,7 +67,7 @@ public static class MyV2MetaStats
         new(60, "Dodge Chance", "The chance of dodging a blow that would hit you, from any side. From gear at most 20% together with Parry.", LogFont.Blue, Percent),
         new(61, "Parry Chance", "The chance of parrying a blow that would hit you, with a weapon in hand and not from behind. From gear at most 20% together with Dodge; a two-handed sword adds its own, which grows with Agility.", LogFont.Blue, Percent, true),
         new(62, "Block Chance", "The chance of your shield stopping part of a blow that would hit you, not from behind. From the shield itself, plus at most 15% from other gear.", LogFont.Blue, Percent),
-        new(63, "Block Amount", "How much of a blow your shield stops when it blocks: 40%, up to 20% more with the Shield skill and up to 20% more from gear.", LogFont.Blue, Percent),
+        new(63, "Block Amount", "How much of a blow your shield stops when it blocks: 30%, up to 30% more with the Shield skill and up to 20% more from gear.", LogFont.Blue, Percent),
         new(50, "Health Regen Rate", "Hit points back per second while standing still.", LogFont.Green, PerSecond, true),
         new(51, "Endurance Regen Rate", "Endurance back per second while standing still.", LogFont.Green, PerSecond, true),
         new(52, "Mana Regen Rate", "Mana back per second while standing still.", LogFont.Green, PerSecond, true),
