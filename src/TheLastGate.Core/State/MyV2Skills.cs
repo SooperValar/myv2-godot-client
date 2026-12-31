@@ -58,7 +58,7 @@ public static class MyV2Skills
         new(35, 'G', "Warcry", "Frighten all enemies in hearing distance.", [Braveness, Braveness, Strength]),
         new(36, 'C', "Greataxe", "Fighting with greataxes (two-handed axes).", [Strength, Strength, Agility]),
         new(37, 'G', "Armor Mastery", "Your armor lets less of a blow through.", [Braveness, Agility, Strength]),
-        new(38, 'G', "Shield", "Your shield stops more of a blow it blocks.", [Braveness, Agility, Strength]),
+        new(38, 'G', "Shield", "Your shield stops more of a blow it blocks.", [Braveness, Willpower, Strength]),
     ];
 
     public static void Fill(SkillText[] texts)
