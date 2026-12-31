@@ -42,7 +42,7 @@ public static class MyV2MetaStats
         new(13, "Lucky Hit +1d6", "The chance of a blow doing 1 to 6 extra damage.", LogFont.Orange, Percent, true),
         new(14, "Lucky Hit +2d6", "The chance of a blow doing 2 to 12 extra damage.", LogFont.Orange, Percent, true),
         new(15, "Critical Chance", "The chance of a blow being a critical hit. A greataxe has its own, which grows with Strength.", LogFont.Orange, Percent, true),
-        new(16, "Critical Multiplier", "What a critical hit makes of the damage that gets through the armor: 150%, with a greataxe 300%, plus your Crit Damage.", LogFont.Orange, Percent),
+        new(16, "Critical Multiplier", "What a critical hit makes of the damage that gets through the armor: 150%, with a greataxe 250%, plus your Crit Damage.", LogFont.Orange, Percent),
         new(36, "Damage Bonus", "Every 10 of it is 1% more damage, after armor. At most 100, which is 10%.", LogFont.Orange),
         new(17, "Surround Hit", "Your Surround Hit skill: hitting the enemies around you at once.", LogFont.Orange),
         new(18, ActiveHeading, "", LogFont.White),
