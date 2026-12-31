@@ -14,6 +14,9 @@ public sealed class ItemInfoCache
     public const int Worn = 1;
     public const int Shop = 2;
 
+    // Not an item: what an attribute (0-4), hitpoints, endurance, mana (5-7) or a skill (8 on) gives right now.
+    public const int Stat = 3;
+
     // The server buffers 16 commands a player sends in one tick, so the background fetch takes only a few of them.
     public const int PrefetchesPerTick = 2;
 

@@ -35,7 +35,7 @@ public sealed class PlannerSheet
     public const string HitScore = "Hit Score";
     public const string ParryScore = "Parry Score";
     public const string SpellMultiplier = "Spell Bonus";
-    public const string SpellAptitude = "Compatibility";
+    public const string SpellAptitude = "Spell Capacity";
     public const string WeaponSkillMeta = "Weapon Skill Number";
     public const string SpeedStepMeta = "Speed Step";
     public const string HitDamage = "Est. Melee Hit Dmg";
@@ -257,7 +257,7 @@ public sealed class PlannerSheet
         }
     }
 
-    // Magic Shield is the one spell Compatibility doesn't hold back.
+    // Magic Shield is the one spell the Spell Capacity doesn't hold back.
     private string SpellLine(int kind, string name)
     {
         if (PlannedInput == null || Planned == null)

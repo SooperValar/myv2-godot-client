@@ -243,6 +243,7 @@ public partial class HudView : Control
         foreach (var row in GetNode<AttributesView>("%Attributes").Rows.Concat(skillList.Rows))
         {
             row.NameArea.Released += button => ClickStatName(row, button);
+            row.NameArea.TooltipRequest = () => StatTooltip(row);
             row.RaiseArea.Released += button => ClickStat(row, true, button);
             row.LowerArea.Released += button => ClickStat(row, false, button);
         }
@@ -1726,6 +1727,34 @@ public partial class HudView : Control
             0,
             (long)Time.GetTicksMsec());
         return new ItemTooltipRequest(lines, []);
+    }
+
+    // The numbers change as the character does, so a changed value asks the server afresh.
+    private ItemTooltipRequest? StatTooltip(StatRow row)
+    {
+        if (!itemTooltipsShown || state is not { } shown)
+        {
+            return null;
+        }
+
+        if (row.Meta is { } meta)
+        {
+            var stat = shown.Terminology.MetaStats[meta];
+            return stat.Show == 0 ? null : StatDescriptions.For(stat);
+        }
+
+        if (row.Line.Current is not { } current)
+        {
+            return null;
+        }
+
+        var lines = shown.ItemInfo.For(
+            ItemInfoCache.Stat,
+            row.Slot,
+            current,
+            row.Line.Base ?? 0,
+            (long)Time.GetTicksMsec());
+        return lines is { Count: 0 } ? null : new ItemTooltipRequest(lines, []);
     }
 
     // With Shift held, the worn pieces the item would replace, as merc.exe shows them beside it.

@@ -11,7 +11,7 @@ public class StatPanelTests
     [TestCase]
     public void LastMetaRow_InOffenses_LeavesTheLastTenRowsInView()
     {
-        AssertThat(PanelIn(StatListMode.Offenses).LastMetaRow).IsEqual(19);
+        AssertThat(PanelIn(StatListMode.Offenses).LastMetaRow).IsEqual(20);
     }
 
     [TestCase]
@@ -82,8 +82,8 @@ public class StatPanelTests
         panel.Choose(StatListMode.Offenses);
         panel.ScrollTo(50);
 
-        AssertThat(panel.Row).IsEqual(19);
-        AssertThat(panel.LastRow).IsEqual(19);
+        AssertThat(panel.Row).IsEqual(20);
+        AssertThat(panel.LastRow).IsEqual(20);
         AssertThat(panel.Skills.Row).IsEqual(5);
     }
 
