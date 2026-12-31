@@ -5,7 +5,7 @@ namespace TheLastGate.State;
 // The MyV2 server never sends skill names, so the client knows them, as merc.exe does.
 public static class MyV2Skills
 {
-    public const int Listed = 38;
+    public const int Listed = 39;
 
     private const int Braveness = 0;
     private const int Willpower = 1;
@@ -58,6 +58,7 @@ public static class MyV2Skills
         new(35, 'G', "Warcry", "Frighten all enemies in hearing distance.", [Braveness, Braveness, Strength]),
         new(36, 'C', "Greataxe", "Fighting with greataxes (two-handed axes).", [Strength, Strength, Agility]),
         new(37, 'G', "Armor Mastery", "Your armor lets less of a blow through.", [Braveness, Agility, Strength]),
+        new(38, 'G', "Shield", "Your shield stops more of a blow it blocks.", [Braveness, Agility, Strength]),
     ];
 
     public static void Fill(SkillText[] texts)
