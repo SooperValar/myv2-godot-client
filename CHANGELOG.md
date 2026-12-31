@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.8.0](https://github.com/SooperValar/myv2-godot-client/compare/v3.7.1...v3.8.0) (2026-12-31)
+
+
+### Features
+
+* **hud:** call Compatibility Spell Capacity, and leave out the two Lucky Hit rows ([5941017](https://github.com/SooperValar/myv2-godot-client/commit/5941017bc0aaf46164eabcdd11569d3e658bc699))
+* **hud:** color stats by what they are about, in the lists and on items ([5941017](https://github.com/SooperValar/myv2-godot-client/commit/5941017bc0aaf46164eabcdd11569d3e658bc699))
+* **hud:** point at an attribute, skill or stat to read what it does ([5941017](https://github.com/SooperValar/myv2-godot-client/commit/5941017bc0aaf46164eabcdd11569d3e658bc699))
+* **hud:** show fifteen new bonus stats in the Offenses and Defenses lists ([5941017](https://github.com/SooperValar/myv2-godot-client/commit/5941017bc0aaf46164eabcdd11569d3e658bc699))
+* **hud:** show the new skills Shield and Armor Mastery ([5941017](https://github.com/SooperValar/myv2-godot-client/commit/5941017bc0aaf46164eabcdd11569d3e658bc699))
+* **hud:** show your hit chance against an equal opponent ([5941017](https://github.com/SooperValar/myv2-godot-client/commit/5941017bc0aaf46164eabcdd11569d3e658bc699))
+
 ## [3.7.1](https://github.com/SooperValar/myv2-godot-client/compare/v3.7.0...v3.7.1) (2026-12-30)
 
 
