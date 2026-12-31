@@ -7,7 +7,7 @@ namespace TheLastGate.Stats;
 
 public sealed class StatPanel
 {
-    public const int TopRows = 7;
+    public const int TopRows = 8;
     // Past the end of a short list: a slot the server never shows, so the row stays blank.
     public const int BlankMeta = Terminology.MetaStatCount - 1;
 
@@ -74,7 +74,8 @@ public sealed class StatPanel
         }
     }
 
-    public int? TopMeta(int row) => ShowsMetaOnTop ? row : null;
+    public int? TopMeta(int row) =>
+        !ShowsMetaOnTop ? null : row == TopRows - 1 ? MyV2MetaStats.LastTopSlot : row;
 
     public int? BottomMeta(int row) => Mode switch
     {
