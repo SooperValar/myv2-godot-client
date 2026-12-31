@@ -30,7 +30,7 @@ public partial class StatRow : HBoxContainer
 
     public int? Meta { get; private set; }
 
-    public ClickArea NameArea => GetNode<ClickArea>("%NameArea");
+    public StatNameArea NameArea => GetNode<StatNameArea>("%NameArea");
 
     public ClickArea RaiseArea => GetNode<ClickArea>("%RaiseArea");
 

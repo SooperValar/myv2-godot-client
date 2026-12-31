@@ -58,7 +58,7 @@ public sealed class BuffModelInput : IEquatable<BuffModelInput>
 
     public int SpellBonus { get; set; }
 
-    // MyV2's Compatibility: the sum of the five base attributes.
+    // MyV2's Spell Capacity: the sum of the five base attributes.
     public int SpellAptitude { get; set; }
 
     public int ServerWeapon { get; set; }
@@ -149,7 +149,7 @@ public sealed class BuffModelResult
     // The values the planner shows, plan included.
     public AttributeAmounts Attributes { get; internal set; } = new();
 
-    // Compatibility with the planned base attributes.
+    // The Spell Capacity with the planned base attributes.
     public int SpellAptitude { get; set; }
 
     // Spell Bonus with the shown attributes and planned aptitude.
@@ -168,7 +168,7 @@ public sealed class BuffModelResult
 
 // What the planner shows with the player's own buffs on or off, by MyV2's skill_driver.c. Bless is recast from the
 // stats the last cast gave, which raises the Bless skill through its own attributes, until it settles. Spell power is
-// the skill held to Compatibility (the sum of the base attributes, which only the plan raises), times the Spell Bonus;
+// the skill held to the Spell Capacity (the sum of the base attributes, which only the plan raises), times the Spell Bonus;
 // Magic Shield has no cap. Only the player's own casts count: buffs already on the player, anyone's, are taken out of
 // the server's totals first, using the power SV_SPELLTIME gave. The tarot, tree and item effects are The Last Gate's and stay at zero for MyV2.
 public static class BuffModel

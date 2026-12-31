@@ -8,14 +8,14 @@ namespace TheLastGate.GodotTests.Stats;
 public class SkillScrollTests
 {
     [TestCase]
-    public void LastRow_LeavesTenOfTheThirtySevenListedSkillsInView()
+    public void LastRow_LeavesTenOfTheThirtyNineListedSkillsInView()
     {
-        AssertThat(SkillScroll.LastRow).IsEqual(27);
+        AssertThat(SkillScroll.LastRow).IsEqual(29);
     }
 
     [TestCase(-5, 0)]
     [TestCase(3, 3)]
-    [TestCase(60, 27)]
+    [TestCase(60, 29)]
     public void ScrollTo_StaysWithinTheList(int row, int shownRow)
     {
         var scroll = new SkillScroll();

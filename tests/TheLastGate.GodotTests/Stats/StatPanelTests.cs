@@ -11,13 +11,13 @@ public class StatPanelTests
     [TestCase]
     public void LastMetaRow_InOffenses_LeavesTheLastTenRowsInView()
     {
-        AssertThat(PanelIn(StatListMode.Offenses).LastMetaRow).IsEqual(14);
+        AssertThat(PanelIn(StatListMode.Offenses).LastMetaRow).IsEqual(20);
     }
 
     [TestCase]
     public void LastMetaRow_InDefenses_LeavesTheLastTenRowsInView()
     {
-        AssertThat(PanelIn(StatListMode.Defenses).LastMetaRow).IsEqual(1);
+        AssertThat(PanelIn(StatListMode.Defenses).LastMetaRow).IsEqual(8);
     }
 
     [TestCase]
@@ -82,8 +82,8 @@ public class StatPanelTests
         panel.Choose(StatListMode.Offenses);
         panel.ScrollTo(50);
 
-        AssertThat(panel.Row).IsEqual(14);
-        AssertThat(panel.LastRow).IsEqual(14);
+        AssertThat(panel.Row).IsEqual(20);
+        AssertThat(panel.LastRow).IsEqual(20);
         AssertThat(panel.Skills.Row).IsEqual(5);
     }
 
@@ -97,7 +97,7 @@ public class StatPanelTests
         panel.Choose(StatListMode.Skills);
 
         AssertThat(panel.Row).IsEqual(5);
-        AssertThat(panel.LastRow).IsEqual(27);
+        AssertThat(panel.LastRow).IsEqual(29);
     }
 
     [TestCase]
@@ -118,12 +118,13 @@ public class StatPanelTests
     [TestCase(StatListMode.SkillsAndMeta)]
     [TestCase(StatListMode.Offenses)]
     [TestCase(StatListMode.Defenses)]
-    public void TopMeta_ShowsTheFirstSevenStatsUnscrolled(StatListMode mode)
+    public void TopMeta_ShowsTheFirstSevenStatsAndAttunementUnscrolled(StatListMode mode)
     {
         var panel = PanelIn(mode);
         panel.ScrollBy(4);
 
         AssertThat(panel.TopMeta(6)).IsEqual(6);
+        AssertThat(panel.TopMeta(7)).IsEqual(47);
     }
 
     [TestCase]
@@ -132,7 +133,7 @@ public class StatPanelTests
         var panel = PanelIn(StatListMode.Offenses);
         panel.ScrollTo(2);
 
-        AssertThat(panel.BottomMeta(1)).IsEqual(10);
+        AssertThat(panel.BottomMeta(1)).IsEqual(8);
     }
 
     [TestCase]

@@ -26,9 +26,12 @@ public class MyV2MetaStatsTests
     [Fact]
     public void Slots_ListEachListInOrder()
     {
-        Assert.Equal(24, MyV2MetaStats.OffenseSlots.Length);
-        Assert.Equal(7, MyV2MetaStats.OffenseSlots[0]);
-        Assert.Equal([48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58], MyV2MetaStats.DefenseSlots);
+        Assert.Equal(
+            [7, 31, 32, 8, 9, 10, 11, 12, 13, 14, 15, 16, 36, 17, 18, 33, 34, 35, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30],
+            MyV2MetaStats.OffenseSlots);
+        Assert.Equal(
+            [48, 49, 59, 60, 61, 62, 63, 50, 51, 52, 64, 65, 66, 53, 54, 56, 57, 58],
+            MyV2MetaStats.DefenseSlots);
     }
 
     [Fact]
@@ -42,6 +45,20 @@ public class MyV2MetaStatsTests
         Assert.Equal("Speed", stats[58].Name);
         Assert.Equal("/s", stats[57].Affix);
         Assert.Equal(0, stats[58].Flag);
+    }
+
+    [Fact]
+    public void Fill_NamesAttunementOutsideBothLists()
+    {
+        Assert.Equal("Attunement", new Terminology().MetaStats[MyV2MetaStats.LastTopSlot].Name);
+        Assert.DoesNotContain(MyV2MetaStats.LastTopSlot, MyV2MetaStats.OffenseSlots);
+        Assert.DoesNotContain(MyV2MetaStats.LastTopSlot, MyV2MetaStats.DefenseSlots);
+    }
+
+    [Fact]
+    public void Fill_KeepsEveryNameShortEnoughForItsRow()
+    {
+        Assert.All(new Terminology().MetaStats, stat => Assert.InRange(stat.Name.Length, 0, 20));
     }
 
     [Fact]

@@ -22,7 +22,7 @@ public sealed record ItemTooltipRequest(IReadOnlyList<LogLine>? Lines, IReadOnly
     private const int TableRowFont = 15;
     private const int DimFont = 16;
     private const char CellSeparator = '\t';
-    private const string FetchingText = "Fetching item details...";
+    private const string FetchingText = "Fetching details...";
     private const string EquippedTitle = "Equipped:";
     private const string CompareStart = "W ";
 
@@ -136,6 +136,8 @@ public sealed record ItemTooltipRequest(IReadOnlyList<LogLine>? Lines, IReadOnly
         'b' => TextColour.Blue,
         't' => TextColour.Teal,
         'w' => TextColour.White,
+        'o' => TextColour.Orange,
+        'p' => TextColour.Pink,
         _ => TextColour.Dim,
     };
 
