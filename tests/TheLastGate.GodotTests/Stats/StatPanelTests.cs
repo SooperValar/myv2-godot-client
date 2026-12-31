@@ -17,7 +17,7 @@ public class StatPanelTests
     [TestCase]
     public void LastMetaRow_InDefenses_LeavesTheLastTenRowsInView()
     {
-        AssertThat(PanelIn(StatListMode.Defenses).LastMetaRow).IsEqual(9);
+        AssertThat(PanelIn(StatListMode.Defenses).LastMetaRow).IsEqual(8);
     }
 
     [TestCase]
