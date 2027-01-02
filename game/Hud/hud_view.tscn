@@ -11,6 +11,7 @@
 [ext_resource type="PackedScene" uid="uid://cikoega2qm5yf" path="res://Hud/Depot/depot_window.tscn" id="22_depotwindow"]
 [ext_resource type="PackedScene" uid="uid://bkd1i4cug6ojj" path="res://Hud/Smith/smith_window.tscn" id="23_smithwindow"]
 [ext_resource type="PackedScene" uid="uid://c4nhp1yrm7a4i" path="res://Hud/Waypoints/waypoint_window.tscn" id="24_waypointwindow"]
+[ext_resource type="PackedScene" uid="uid://ctbx1kjqevtav" path="res://Hud/Altar/altar_window.tscn" id="24_altarwindow"]
 [ext_resource type="PackedScene" uid="uid://dunfj2uaq4jcb" path="res://Hud/SkillTree/skill_tree_window.tscn" id="25_skilltreewindow"]
 [ext_resource type="PackedScene" uid="uid://datd803sos88d" path="res://Hud/options_window.tscn" id="26_optionswindow"]
 [ext_resource type="Theme" uid="uid://qvtq3w8cek7e" path="res://themes/HudTextTheme.tres" id="29_hudtext"]
@@ -318,6 +319,14 @@ offset_left = 480.0
 offset_top = 280.0
 offset_right = 777.0
 offset_bottom = 596.0
+
+[node name="AltarWindow" parent="." unique_id=1254066653 instance=ExtResource("24_altarwindow")]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 460.0
+offset_top = 200.0
+offset_right = 820.0
+offset_bottom = 560.0
 
 [node name="SkillTreeWindow" parent="." unique_id=1174673754 instance=ExtResource("25_skilltreewindow")]
 unique_name_in_owner = true

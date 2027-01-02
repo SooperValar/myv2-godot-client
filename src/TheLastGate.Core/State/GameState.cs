@@ -40,6 +40,8 @@ public sealed class GameState
 
     public WaypointList WaypointList { get; } = new();
 
+    public Altar Altar { get; } = new();
+
     public HelpPages HelpPages { get; } = new();
     public CharacterLook? Look { get; internal set; }
     public CharacterLook Shop { get; internal set; } = new();
@@ -68,6 +70,7 @@ public sealed class GameState
     public event Action? WaypointsOffered;
 
     public event Action? WaypointListChanged;
+    public event Action? AltarChanged;
     public event Action? SpectatingStarted;
     public event Action? SpectatingStopped;
 
@@ -115,6 +118,8 @@ public sealed class GameState
     internal void ReportWaypointsOffered() => WaypointsOffered?.Invoke();
 
     internal void ReportWaypointListChanged() => WaypointListChanged?.Invoke();
+
+    internal void ReportAltarChanged() => AltarChanged?.Invoke();
 
     internal void WatchViewCentre() => WatchSpectating(() => spectateWatch.ViewCentre(ViewCentreCharacter));
 

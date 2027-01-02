@@ -81,6 +81,8 @@ public static class ServerCommandLength
             ServerCommand.Zone => 41,
             ServerCommand.Meta => 7,
             ServerCommand.Help => 64,
+            ServerCommand.AltarLine => 64,
+            ServerCommand.ForgetMap => 9,
             _ => throw new ProtocolDesyncException($"Server command id {commandId} isn't one a tick can contain."),
         };
     }

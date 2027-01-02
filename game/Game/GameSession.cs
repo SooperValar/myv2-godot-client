@@ -25,6 +25,7 @@ public sealed class GameSession
         state.ShopOpened += _ => CloseTheWindowsAShopReplaces();
         state.ShopClosedByServer += Pause.Start;
         state.WaypointListChanged += () => ShowWaypointList(state.WaypointList);
+        state.AltarChanged += () => ShowAltar(state.Altar);
         state.WindowRequested += TextWindows.Show;
     }
 
@@ -33,6 +34,8 @@ public sealed class GameSession
     public TextWindows TextWindows { get; }
 
     public WaypointWindow WaypointWindow { get; }
+
+    public AltarWindow AltarWindow { get; } = new();
 
     public SkillTreeWindow SkillTreeWindow { get; } = new();
 
@@ -86,6 +89,7 @@ public sealed class GameSession
     {
         TextWindows.CloseAll();
         WaypointWindow.Close();
+        AltarWindow.Close();
         state.CloseShop();
     }
 
@@ -93,6 +97,7 @@ public sealed class GameSession
     {
         TextWindows.CloseAll();
         WaypointWindow.Close();
+        AltarWindow.Close();
         SkillTreeWindow.Close();
     }
 
@@ -117,6 +122,18 @@ public sealed class GameSession
         else
         {
             WaypointWindow.Close();
+        }
+    }
+
+    private void ShowAltar(Altar altar)
+    {
+        if (altar.Offer is { } offer)
+        {
+            AltarWindow.Show(offer);
+        }
+        else
+        {
+            AltarWindow.Close();
         }
     }
 }

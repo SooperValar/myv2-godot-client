@@ -19,6 +19,7 @@ internal static class ServerInfoCommands
     private const int WaypointLineLength = 39;
     private const int WaypointLineOffset = 40;
     private const int HelpTextLength = 56;
+    private const int AltarTextLength = 58;
 
     public static void Apply(GameState state, ReadOnlySpan<byte> command)
     {
@@ -53,8 +54,63 @@ internal static class ServerInfoCommands
             case ServerCommand.Help:
                 ReadHelp(state.HelpPages, ref reader);
                 break;
+            case ServerCommand.AltarLine:
+                ReadAltarLine(state, ref reader);
+                break;
+            case ServerCommand.ForgetMap:
+                state.ReportMinimapBoxCleared(
+                    new MinimapBox(reader.ReadUInt16(), reader.ReadUInt16(), reader.ReadUInt16(), reader.ReadUInt16()));
+                break;
             default:
                 throw new UnreachableException();
+        }
+    }
+
+    private static void ReadAltarLine(GameState state, ref PacketReader reader)
+    {
+        var kind = (AltarLineKind)reader.ReadByte();
+        var number = reader.ReadByte();
+        var detail = reader.ReadByte();
+        var sprite = reader.ReadUInt16();
+        var text = NulTerminatedText.Read(reader.ReadBytes(AltarTextLength));
+        var altar = state.Altar;
+        switch (kind)
+        {
+            case AltarLineKind.Begin:
+                altar.Begin(text, number != 0);
+                break;
+            case AltarLineKind.Note:
+                altar.AddNote(text);
+                break;
+            case AltarLineKind.Choice:
+                altar.AddChoice(number, (AltarGroup)detail, text, sprite != 0);
+                break;
+            case AltarLineKind.About:
+                altar.DescribeLastChoice(text);
+                break;
+            case AltarLineKind.Item:
+                altar.SetItem(sprite, text);
+                break;
+            case AltarLineKind.ItemNote:
+                altar.SetItemNote(text, detail != 0);
+                break;
+            case AltarLineKind.Action:
+                altar.AddAction(number, text);
+                break;
+            case AltarLineKind.Info:
+                altar.AddInfo(text);
+                break;
+            case AltarLineKind.Footer:
+                altar.SetFooter(text, number);
+                break;
+            case AltarLineKind.End:
+                altar.End();
+                state.ReportAltarChanged();
+                break;
+            case AltarLineKind.Close:
+                altar.Close();
+                state.ReportAltarChanged();
+                break;
         }
     }
 

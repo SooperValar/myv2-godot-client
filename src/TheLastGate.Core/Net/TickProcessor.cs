@@ -105,7 +105,9 @@ public sealed class TickProcessor(GameState state)
                     or ServerCommand.WaypointRow
                     or ServerCommand.Zone
                     or ServerCommand.Meta
-                    or ServerCommand.Help:
+                    or ServerCommand.Help
+                    or ServerCommand.AltarLine
+                    or ServerCommand.ForgetMap:
                     ServerInfoCommands.Apply(state, command);
                     break;
                 case ServerCommand.Tick:

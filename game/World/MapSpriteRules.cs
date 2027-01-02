@@ -31,6 +31,12 @@ public static class MapSpriteRules
     private const int FirstNewTree = 38100;
     private const int AfterNewTreeStumps = 38169;
     private const int OwnStumpOffset = 500;
+    private const int FirstWebbedWall = 39000;
+    private const int WebsPerWall = 3;
+    private const int FirstLooseWeb = 39300;
+    private const int WebOnTheFloor = 39302;
+    private const int TornWeb = 39303;
+    private const int LastLooseWeb = 39305;
 
     private static readonly int[] TreesWithStumps =
         [320, 356, 358, 360, 362, 880, 882, 884, 1112, 1114, 1116, 1238, 1240];
@@ -44,6 +50,12 @@ public static class MapSpriteRules
     ];
 
     private static readonly int[] LowMineWalls = [457, 456, 455, 466, 459, 458, 468, 467, 467];
+
+    // The walls that have cobwebbed copies (three of each, from 39000 on).
+    private static readonly int[] WallsWithWebs =
+    [
+        1200, 1210, 930, 400, 1156, 556, 1214, 1260, 16718, 36000, 36010, 36020, 36030, 36040, 36050, 36060, 36070,
+    ];
 
     private static readonly int[] WaypointFloors =
     [
@@ -135,7 +147,8 @@ public static class MapSpriteRules
     };
 
     // A hidden wall or tree draws the next sprite, except where that isn't its low version: MyV2's trees become their own stumps,
-    // its new walls their material's low block, and its arches stay whole (the same as merc.exe's hide_sprite).
+    // its new walls their material's low block, webbed walls that of the wall without webs, webs hanging on
+    // a wall go with it, and its arches and webs on the floor stay whole (the same as merc.exe's hide_sprite, which doesn't know the webs).
     public static bool IsTree(int sprite) =>
         Array.IndexOf(TreesWithStumps, sprite) >= 0 || NewTreesWithOwnStumps.Contains(sprite);
 
@@ -145,6 +158,16 @@ public static class MapSpriteRules
         if (tree >= 0)
         {
             return FirstTreeStump + tree;
+        }
+
+        if (sprite >= FirstWebbedWall && sprite < FirstWebbedWall + WallsWithWebs.Length * WebsPerWall)
+        {
+            return LowSprite(WallsWithWebs[(sprite - FirstWebbedWall) / WebsPerWall]);
+        }
+
+        if (sprite is >= FirstLooseWeb and <= LastLooseWeb)
+        {
+            return sprite is WebOnTheFloor or TornWeb ? sprite : 0;
         }
 
         var wallVariant = sprite % NewWallsPerMaterial;

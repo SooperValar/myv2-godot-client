@@ -76,5 +76,7 @@ public enum ServerCommand : byte
     Meta = 81,
     Help = 82,
     LoginSecret = 83,
+    AltarLine = 84,
+    ForgetMap = 85,
     SetMap = 128,
 }

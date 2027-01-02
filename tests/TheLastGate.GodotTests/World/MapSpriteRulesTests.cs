@@ -98,6 +98,11 @@ public class MapSpriteRulesTests
     [TestCase(38163, 38663)]
     [TestCase(38112, 38112)]
     [TestCase(38167, 38167)]
+    [TestCase(39002, 1201)]
+    [TestCase(39041, 36048)]
+    [TestCase(39050, 36078)]
+    [TestCase(39302, 39302)]
+    [TestCase(39300, 0)]
     [TestCase(Wall, Wall + 1)]
     public void LowSprite_IsTheLowVersionOfAWall(int wall, int low)
     {

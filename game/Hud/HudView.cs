@@ -13,6 +13,7 @@ using TheLastGate.Cursors;
 using TheLastGate.Game;
 using TheLastGate.Hotbar;
 using TheLastGate.Hotkeys;
+using TheLastGate.Hud.Altar;
 using TheLastGate.Hud.Depot;
 using TheLastGate.Hud.Shop;
 using TheLastGate.Hud.SkillTree;
@@ -346,6 +347,16 @@ public partial class HudView : Control
             waypointWindow.Row(row).Released += button => ClickWaypoint(shownRow, button);
         }
 
+        var altarWindow = GetNode<AltarWindowView>("%AltarWindow");
+        altarWindow.CloseAsked += () => CloseAltar();
+        altarWindow.RowClicked += row => SendFromAltar(altar => altar.Toggle(row));
+        altarWindow.RuneButton.Pressed += () => SendFromAltar(altar => altar.TakeAsRune());
+        for (var number = 0; number < AltarWindow.MaxActions; number++)
+        {
+            var button = number;
+            altarWindow.ActionButton(number).Pressed += () => SendFromAltar(altar => altar.Act(button));
+        }
+
         var skillTreeWindow = GetNode<SkillTreeWindowView>("%SkillTreeWindow");
         skillTreeWindow.CloseButton.Released += ClickCloseSkillTree;
         for (var node = 0; node < SkillTrees.Nodes; node++)
@@ -486,6 +497,7 @@ public partial class HudView : Control
         GetNode<MinimapPanelView>("%MinimapPanel").ShowLocation(ZoneText.Fitted(player.Location));
         ShowGameClock();
         if (gameSession.TextWindows.AnyOpen || gameSession.WaypointWindow.IsOpen
+            || gameSession.AltarWindow.IsOpen
             || gameSession.SkillTreeWindow.Open != null
             || state.OpenShop != null)
         {
@@ -498,6 +510,7 @@ public partial class HudView : Control
         GetNode<DepotWindowView>("%DepotWindow").ShowItems(state, depotPage);
         GetNode<SmithWindowView>("%SmithWindow").ShowItems(state);
         ShowWaypoints();
+        GetNode<AltarWindowView>("%AltarWindow").ShowAltar(gameSession.AltarWindow);
         GetNode<SkillTreeWindowView>("%SkillTreeWindow")
             .ShowTree(gameSession.SkillTreeWindow, state.Player, state.Terminology);
         ShowOptions();
@@ -1320,6 +1333,37 @@ public partial class HudView : Control
         }
     }
 
+    // The server answers with a new offer, or closes the window.
+    private void SendFromAltar(Func<AltarWindow, IReadOnlyList<byte[]>> packets)
+    {
+        if (gameSession == null)
+        {
+            return;
+        }
+
+        foreach (var packet in packets(gameSession.AltarWindow))
+        {
+            sendCommand(packet);
+        }
+    }
+
+    private bool CloseAltar()
+    {
+        var packets = gameSession?.AltarWindow.ClosePackets() ?? [];
+        if (gameSession?.AltarWindow.Close() != true)
+        {
+            return false;
+        }
+
+        foreach (var packet in packets)
+        {
+            sendCommand(packet);
+        }
+
+        Refresh(selectedCharacter);
+        return true;
+    }
+
     private void ShowWaypoints()
     {
         if (state != null && gameSession != null)
@@ -1586,6 +1630,7 @@ public partial class HudView : Control
         escapeActions[GetNode("%OptionsWindow")] = () => gameSession?.OptionsWindow.Close() == true;
         escapeActions[GetNode("%TextWindows")] = () => gameSession?.TextWindows.CloseByEscape() == true;
         escapeActions[GetNode("%SkillTreeWindow")] = () => gameSession?.SkillTreeWindow.Close() == true;
+        escapeActions[GetNode("%AltarWindow")] = CloseAltar;
         escapeActions[GetNode("%WaypointWindow")] = () => gameSession?.WaypointWindow.Close() == true;
         escapeActions[GetNode("%SmithWindow")] = CloseShop;
         escapeActions[GetNode("%DepotWindow")] = CloseShop;

@@ -1,0 +1,279 @@
+[gd_scene format=3 uid="uid://ctbx1kjqevtav"]
+
+[ext_resource type="Script" uid="uid://cw8b4pdkhx5py" path="res://Hud/Altar/AltarWindowView.cs" id="1_view"]
+[ext_resource type="Script" uid="uid://b551wij4ne4n5" path="res://Procedural/ProceduralPanel.cs" id="2_panel"]
+[ext_resource type="Script" uid="uid://b34mtc82b8qbi" path="res://Hud/HudLabel.cs" id="3_label"]
+[ext_resource type="PackedScene" uid="uid://baannkksumnlm" path="res://Hud/Altar/altar_row.tscn" id="4_row"]
+[ext_resource type="PackedScene" uid="uid://pew1yckprspw" path="res://Procedural/close_button.tscn" id="5_close"]
+[ext_resource type="Script" uid="uid://1wtkfp1fu2nj" path="res://Procedural/ProceduralScrollBar.cs" id="6_scroll"]
+[ext_resource type="Script" uid="uid://dns0wvx5gfo6b" path="res://Hud/ArchiveSprite.cs" id="7_sprite"]
+[ext_resource type="PackedScene" uid="uid://07n24263pdjd" path="res://Procedural/text_button.tscn" id="8_button"]
+
+[node name="AltarWindow" type="Control" unique_id=1011703928]
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("1_view")
+
+[node name="Window" type="HBoxContainer" parent="." unique_id=317432150]
+layout_mode = 0
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="Frame" type="Container" parent="Window" unique_id=1641585426]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 0
+size_flags_vertical = 0
+script = ExtResource("2_panel")
+Fill = 2
+Profile = "GBGGBG"
+
+[node name="Layout" type="VBoxContainer" parent="Window/Frame" unique_id=1563817880]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="Header" type="Container" parent="Window/Frame/Layout" unique_id=777971908]
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("2_panel")
+Fill = 1
+Profile = "GBG"
+Edges = 4
+Padding = 5
+
+[node name="Title" type="Label" parent="Window/Frame/Layout/Header" unique_id=342733602]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Altar of Souls"
+horizontal_alignment = 1
+script = ExtResource("3_label")
+
+[node name="NotePanel" type="Container" parent="Window/Frame/Layout" unique_id=1777630321]
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("2_panel")
+Profile = "G"
+Edges = 4
+Padding = 6
+
+[node name="Note" type="Label" parent="Window/Frame/Layout/NotePanel" unique_id=1690941991]
+unique_name_in_owner = true
+layout_mode = 2
+text = "You have passed the trial. Choose one bonus."
+script = ExtResource("3_label")
+Colour = 9
+
+[node name="Body" type="HBoxContainer" parent="Window/Frame/Layout" unique_id=1746365072]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="Rows" type="VBoxContainer" parent="Window/Frame/Layout/Body" unique_id=736020348]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 1
+theme_override_constants/separation = 0
+
+[node name="Row0" parent="Window/Frame/Layout/Body/Rows" unique_id=659603927 instance=ExtResource("4_row")]
+layout_mode = 2
+
+[node name="Row1" parent="Window/Frame/Layout/Body/Rows" unique_id=1875173771 instance=ExtResource("4_row")]
+layout_mode = 2
+
+[node name="Row2" parent="Window/Frame/Layout/Body/Rows" unique_id=1201770530 instance=ExtResource("4_row")]
+layout_mode = 2
+
+[node name="Row3" parent="Window/Frame/Layout/Body/Rows" unique_id=1590321863 instance=ExtResource("4_row")]
+layout_mode = 2
+
+[node name="Row4" parent="Window/Frame/Layout/Body/Rows" unique_id=1386392083 instance=ExtResource("4_row")]
+layout_mode = 2
+
+[node name="ScrollColumn" type="Container" parent="Window/Frame/Layout/Body" unique_id=1754375075]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(9, 0)
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("2_panel")
+Padding = 1
+
+[node name="ScrollBar" type="VScrollBar" parent="Window/Frame/Layout/Body/ScrollColumn" unique_id=471328354]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 1
+script = ExtResource("6_scroll")
+max_value = 8.0
+step = 1.0
+page = 5.0
+
+[node name="Item" type="Container" parent="Window/Frame/Layout" unique_id=220667505]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("2_panel")
+Profile = "G"
+Edges = 1
+Padding = 6
+
+[node name="Columns" type="HBoxContainer" parent="Window/Frame/Layout/Item" unique_id=473789667]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="ItemCell" type="Container" parent="Window/Frame/Layout/Item/Columns" unique_id=1113609346]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(36, 36)
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("2_panel")
+Fill = 1
+Profile = "G"
+Padding = 1
+
+[node name="ItemPicture" type="TextureRect" parent="Window/Frame/Layout/Item/Columns/ItemCell" unique_id=448334735]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+stretch_mode = 3
+script = ExtResource("7_sprite")
+SpriteNumber = 44566
+
+[node name="Text" type="VBoxContainer" parent="Window/Frame/Layout/Item/Columns" unique_id=772238715]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_constants/separation = 4
+alignment = 1
+
+[node name="ItemName" type="Label" parent="Window/Frame/Layout/Item/Columns/Text" unique_id=536003249]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Astonian Shield"
+script = ExtResource("3_label")
+
+[node name="ItemNote" type="Label" parent="Window/Frame/Layout/Item/Columns/Text" unique_id=717347277]
+unique_name_in_owner = true
+layout_mode = 2
+text = "No bonus yet."
+clip_text = true
+script = ExtResource("3_label")
+Colour = 9
+
+[node name="Info" type="Container" parent="Window/Frame/Layout" unique_id=1816087198]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("2_panel")
+Profile = "G"
+Edges = 1
+Padding = 6
+
+[node name="Lines" type="VBoxContainer" parent="Window/Frame/Layout/Info" unique_id=642730241]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Line0" type="Label" parent="Window/Frame/Layout/Info/Lines" unique_id=799878127]
+layout_mode = 2
+text = "Reward with 2 stars:"
+script = ExtResource("3_label")
+
+[node name="Line1" type="Label" parent="Window/Frame/Layout/Info/Lines" unique_id=523729283]
+layout_mode = 2
+text = "Pole: 234,576 exp (130,320 without stars)"
+script = ExtResource("3_label")
+Colour = 9
+
+[node name="Line2" type="Label" parent="Window/Frame/Layout/Info/Lines" unique_id=616455894]
+layout_mode = 2
+text = "Bonuses 20% stronger, the second works in 60%"
+script = ExtResource("3_label")
+Colour = 9
+
+[node name="Line3" type="Label" parent="Window/Frame/Layout/Info/Lines" unique_id=514743897]
+layout_mode = 2
+text = "Each of you picks the kind of bonus."
+script = ExtResource("3_label")
+Colour = 9
+
+[node name="Footer" type="Container" parent="Window/Frame/Layout" unique_id=1866425269]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("2_panel")
+Profile = "G"
+Edges = 1
+Padding = 6
+
+[node name="Columns" type="HBoxContainer" parent="Window/Frame/Layout/Footer" unique_id=347094926]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="FooterText" type="Label" parent="Window/Frame/Layout/Footer/Columns" unique_id=727763166]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "With you: nobody"
+clip_text = true
+script = ExtResource("3_label")
+Colour = 9
+
+[node name="FooterSeconds" type="Label" parent="Window/Frame/Layout/Footer/Columns" unique_id=1122710673]
+unique_name_in_owner = true
+layout_mode = 2
+text = "48 s"
+script = ExtResource("3_label")
+
+[node name="ButtonPanel" type="Container" parent="Window/Frame/Layout" unique_id=437005798]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("2_panel")
+Fill = 1
+Profile = "GBG"
+Edges = 1
+Padding = 5
+
+[node name="Buttons" type="VBoxContainer" parent="Window/Frame/Layout/ButtonPanel" unique_id=125772565]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Actions" type="VBoxContainer" parent="Window/Frame/Layout/ButtonPanel/Buttons" unique_id=810149064]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Action0" parent="Window/Frame/Layout/ButtonPanel/Buttons/Actions" unique_id=1940673102 instance=ExtResource("8_button")]
+layout_mode = 2
+Padding = 4
+Caption = "Add it (always works)"
+
+[node name="Action1" parent="Window/Frame/Layout/ButtonPanel/Buttons/Actions" unique_id=1552691307 instance=ExtResource("8_button")]
+layout_mode = 2
+Padding = 4
+Caption = "Replace it"
+
+[node name="Action2" parent="Window/Frame/Layout/ButtonPanel/Buttons/Actions" unique_id=1224156683 instance=ExtResource("8_button")]
+layout_mode = 2
+Padding = 4
+Caption = "Replace it"
+
+[node name="RuneButton" parent="Window/Frame/Layout/ButtonPanel/Buttons" unique_id=1368836197 instance=ExtResource("8_button")]
+unique_name_in_owner = true
+layout_mode = 2
+Padding = 4
+Caption = "Take it as a rune"
+
+[node name="CloseGap" type="Control" parent="Window" unique_id=1675647770]
+custom_minimum_size = Vector2(1, 0)
+layout_mode = 2
+
+[node name="CloseButton" parent="Window" unique_id=177499205 instance=ExtResource("5_close")]
+unique_name_in_owner = true
+layout_mode = 2

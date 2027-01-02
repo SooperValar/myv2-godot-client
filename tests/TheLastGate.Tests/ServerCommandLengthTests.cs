@@ -47,6 +47,8 @@ public class ServerCommandLengthTests
     [InlineData(ServerCommand.WaypointRow, 80)]
     [InlineData(ServerCommand.Zone, 41)]
     [InlineData(ServerCommand.Meta, 7)]
+    [InlineData(ServerCommand.AltarLine, 64)]
+    [InlineData(ServerCommand.ForgetMap, 9)]
     public void Of_GivesEachFixedLengthCommandItsLength(ServerCommand commandId, int expectedLength)
     {
         Assert.Equal(expectedLength, ServerCommandLength.Of(Command(commandId)));
