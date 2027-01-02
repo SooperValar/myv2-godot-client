@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.9.0](https://github.com/SooperValar/myv2-godot-client/compare/v3.8.0...v3.9.0) (2027-01-02)
+
+
+### Features
+
+* **map:** forget the last trial's rooms on the minimap ([841add7](https://github.com/SooperValar/myv2-godot-client/commit/841add75e7ca65dfe8567ad22dc7ad513642e1ac))
+* **windows:** add the trial, with a window for picking its challenges ([841add7](https://github.com/SooperValar/myv2-godot-client/commit/841add75e7ca65dfe8567ad22dc7ad513642e1ac))
+* **windows:** show the Altar of Souls, where you choose a bonus for your gear or take it as a rune ([841add7](https://github.com/SooperValar/myv2-godot-client/commit/841add75e7ca65dfe8567ad22dc7ad513642e1ac))
+
+
+### Bug Fixes
+
+* **world:** hide webbed walls and hanging webs properly with Hide on ([841add7](https://github.com/SooperValar/myv2-godot-client/commit/841add75e7ca65dfe8567ad22dc7ad513642e1ac))
+
 ## [3.8.0](https://github.com/SooperValar/myv2-godot-client/compare/v3.7.1...v3.8.0) (2026-12-31)
 
 
